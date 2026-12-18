@@ -361,7 +361,7 @@ foreach ($source in $sources) {
     }
 }
 
-$package = 'vodka-win64'
+$package = 'Fireball-win64'
 $zipName = "$package.zip"
 $setupName = 'Fireball-Setup.exe'
 $linuxName = 'vodka-linux-x86_64.tar.gz'

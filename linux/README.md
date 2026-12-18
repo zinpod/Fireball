@@ -33,7 +33,7 @@ Settings live in `$XDG_CONFIG_HOME/vodka/launcher-config.json` (usually `~/.conf
 
 ## Terminal quick start with Proton
 
-1. Use the extracted Linux package above or download `vodka-win64.zip` and `SHA256SUMS.txt` from the same release. Compare `sha256sum vodka-win64.zip` with the ZIP entry. Extract into a new, writable folder on a Linux filesystem, separate from the game. Open a terminal there.
+1. Use the extracted Linux package above or download `Fireball-win64.zip` and `SHA256SUMS.txt` from the same release. Compare `sha256sum Fireball-win64.zip` with the ZIP entry. Extract into a new, writable folder on a Linux filesystem, separate from the game. Open a terminal there.
 2. Install Bash, coreutils, curl, cabextract and umu-launcher through your distribution or trusted upstream packages. Install a recent [GE-Proton](https://github.com/GloriousEggroll/proton-ge-custom) or Proton Experimental. The scripts look in common Steam locations. To pick a specific install, set `PROTONPATH` to its directory, for example `export PROTONPATH="$HOME/.local/share/Steam/steamapps/common/Proton - Experimental"`.
 3. Review the Microsoft Windows SDK license for your use. To download its x64 shader compiler from Microsoft, run the first command below. It verifies the SHA-256 of both the cabinet and DLL, then places `d3dcompiler_47.dll` beside `vodka.exe`. It leaves existing files and links alone. Skip this step if the same verified compiler is already installed in your prefix.
 4. Run the checks and substitute your game path below. The folder can contain `game_scarlett_master.exe` directly or in a `game/` subfolder. An explicit executable path also works.
@@ -106,7 +106,7 @@ Transfer the binary and independently recorded digest from a trusted build to th
 To package an already extracted matching portable ZIP on Linux, use the path, digest and build ID printed above and the release version without the leading `v`.
 
 ```bash
-python3 -B linux/package.py /path/to/vodka-win64 vodka-linux-x86_64.tar.gz \
+python3 -B linux/package.py /path/to/Fireball-win64 vodka-linux-x86_64.tar.gz \
   --native "$LinuxLauncher" --sha256 "$LinuxLauncherSha256" \
   --commit "$(git rev-parse HEAD)" --version "$version" --build-id "$BuildId"
 ```

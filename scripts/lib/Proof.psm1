@@ -87,8 +87,8 @@ licenses/D3D12MA-NOTICES.txt licenses/VI-Ultrawide-CREDITS.txt""".split())
 SHADER = re.compile(r"shader-replace/[0-9a-f]{16}\.(?:compute|pixel|vertex|mesh)"
                     r"\.(?:dxil|views|interface|cbvs|srvs|tsrvs|tuavs)")
 OD = "shader-replace/nvidia-od/191ecaed66eea3b1.compute.dxil"
-ZIP = "vodka-win64.zip"
-SETUP = "VODKA-Setup.exe"
+ZIP = "Fireball-win64.zip"
+SETUP = "Fireball-Setup.exe"
 OPTIONAL = "vodka-linux-x86_64.tar.gz"
 
 def prep_summary(text):
@@ -137,7 +137,7 @@ def inspect_package(path, revision, version, release=False):
     require({n for n in names if not SHADER.fullmatch(n)} == STATIC | TOOLS | {OD}
             and OD.replace("nvidia-od/", "") in names, "package allowlist")
     if release:
-        proof.verify_package(pkg, path.parent / "vodka-win64")
+        proof.verify_package(pkg, path.parent / "Fireball-win64")
     return pkg
 '@
 Export-ModuleMember -Function Invoke-Proof

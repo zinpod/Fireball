@@ -7,7 +7,7 @@ Use a portable build from this checkout's HEAD with its SHA256SUMS.txt.
 The report's references are relative to the receipt directory (proof.py --root).
 No save or cache is replaced. Keep the old installation and the transaction files.
 .EXAMPLE
-.\scripts\stage-playtest.ps1 -Package dist\vodka-win64.zip -JsonOut playtest.json
+.\scripts\stage-playtest.ps1 -Package dist\Fireball-win64.zip -JsonOut playtest.json
 .EXAMPLE
 .\scripts\stage-playtest.ps1 --restore F:\private\receipt.json -JsonOut playtest.json
 #>
@@ -335,8 +335,8 @@ def stage(base, archive, result, path, diagnostics):
         if item["role"] == "sidecar":
             require(Path(item["path"]) in replacements,
                     "extra replacement in previous installation: " + item["path"])
-    if (archive.parent / "vodka-win64").exists():
-        proof.verify_package(pkg, archive.parent / "vodka-win64")
+    if (archive.parent / "Fireball-win64").exists():
+        proof.verify_package(pkg, archive.parent / "Fireball-win64")
     result["package"] = pkg
     root = staged_dir(old, pkg, tx)
     require(not root.exists() and not root.is_relative_to(REPO), "unsafe stage destination")

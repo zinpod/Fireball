@@ -142,7 +142,7 @@ def package(root: Path, output: Path, native: Path, sha256: str,
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("portable", type=Path, help="extracted vodka-win64.zip directory")
+    parser.add_argument("portable", type=Path, help="extracted Fireball-win64.zip directory")
     parser.add_argument("output", type=Path, help="destination .tar.gz file")
     parser.add_argument("--native", type=Path, required=True, help="Tauri launcher from the matching Linux build")
     parser.add_argument("--sha256", required=True)
