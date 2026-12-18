@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.0 - Fireball
+
+- Fireball now has its own version numbers, starting at 0.8.0. Each new build counts up.
+- The launcher tells you when a new build is out, test builds included, and installs it in one click.
+- Low-end mode (Settings → Display) for cards without RTX: Auto, On or Off.
+- Discord support link in the launcher.
+- Fixed a crash some 6–8 GB cards hit when the game stalls.
+
 ## 0.7.7 - Fireball test build 1
 
 First Fireball test build.

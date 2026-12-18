@@ -64,8 +64,8 @@ fn fetch<T: DeserializeOwned>(source: Source, suffix: &str) -> Result<T> {
 fn info(source: Source, release: GitHubRelease, requested: Option<&str>) -> Result<UpdateInfo> {
     let tag = release.tag_name.as_str();
     ensure!(
-        !release.draft && !release.prerelease && stable(tag).is_some(),
-        "Expected a stable release"
+        !release.draft && stable(tag).is_some(),
+        "Expected a release tagged vX.Y.Z"
     );
     if let Some(expected) = requested {
         ensure!(
@@ -120,14 +120,29 @@ fn info(source: Source, release: GitHubRelease, requested: Option<&str>) -> Resu
 }
 
 pub(super) fn release(source: Source, tag: Option<&str>) -> Result<UpdateInfo> {
-    let suffix = match tag {
-        Some(tag) => {
-            ensure!(stable(tag).is_some(), "Invalid release tag");
-            format!("/tags/{tag}")
-        }
-        None => "/latest".to_owned(),
+    let Some(tag) = tag else {
+        // The newest build, test builds (pre-releases) included: `/latest` skips those.
+        let suffix = match source {
+            Source::GitHub => "?per_page=30",
+            Source::Mirror => "?limit=30",
+        };
+        return newest(source, fetch(source, suffix)?).ok_or_else(|| super::NoReleases.into());
     };
-    info(source, fetch(source, &suffix)?, tag)
+    ensure!(stable(tag).is_some(), "Invalid release tag");
+    info(source, fetch(source, &format!("/tags/{tag}"))?, Some(tag))
+}
+
+/// The release with the highest version among complete ones tagged `vX.Y.Z`, pre-releases
+/// included. Releases with other tags (the early `fireball-test-N` builds) are left out.
+fn newest(source: Source, releases: Vec<GitHubRelease>) -> Option<UpdateInfo> {
+    releases
+        .into_iter()
+        .filter_map(|release| {
+            let version = stable(&release.tag_name)?;
+            Some((version, info(source, release, None).ok()?))
+        })
+        .max_by(|a, b| a.0.cmp(&b.0))
+        .map(|(_, info)| info)
 }
 
 pub(super) fn rollback(tag: &str) -> Result<UpdateInfo> {
@@ -144,7 +159,8 @@ pub(super) fn rollback(tag: &str) -> Result<UpdateInfo> {
 
 fn eligible(source: Source, releases: Vec<GitHubRelease>) -> Vec<UpdateInfo> {
     let mut versions = std::collections::BTreeMap::new();
-    for release in releases {
+    // Older versions to go back to are full releases only, not test builds.
+    for release in releases.into_iter().filter(|r| !r.prerelease) {
         if let Ok(version) = rollback_version(&release.tag_name)
             && let Ok(info) = info(source, release, None)
         {
@@ -293,6 +309,19 @@ mod tests {
                 .collect::<Vec<_>>(),
             ["0.5.0", "0.4.15"]
         );
+    }
+
+    #[test]
+    fn the_update_check_offers_the_newest_build_test_builds_included() {
+        let source = Source::GitHub;
+        let mut input: Vec<_> = ["v0.8.0", "v0.8.2", "fireball-test-4-lowend", "v0.8.3", "v0.8.1"]
+            .map(|tag| fixture(source, tag))
+            .into();
+        input[1].prerelease = true;
+        input[3].draft = true;
+        let found = newest(source, input).unwrap();
+        assert_eq!(found.latest_version, "0.8.2");
+        assert!(newest(source, vec![fixture(source, "fireball-test-3")]).is_none());
     }
 
     #[test]
