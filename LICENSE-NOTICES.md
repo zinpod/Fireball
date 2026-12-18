@@ -10,7 +10,7 @@ Fireball contains no game files, game code, game assets, saves, caches, or propr
 
 Fireball, like VODKA, is licensed under the **GNU General Public License, version 3 or (at your option) any later version (GPL-3.0-or-later)**. The full license text is in [LICENSE](LICENSE). Fireball is provided without any warranty, to the extent permitted by law. See sections 15 and 16 of the license.
 
-Third-party source keeps its upstream notices, including the license files in `crates/larp-gpu/d3d12ma` (shipped as `licenses/D3D12MA-LICENSE.txt` and `licenses/D3D12MA-NOTICES.txt`) and `crates/larp-ultrawide/CREDITS.txt` (shipped as `licenses/VI-Ultrawide-CREDITS.txt`).
+Third-party source keeps its upstream notices, including the license files in `crates/larp-gpu/d3d12ma` (shipped as `licenses/D3D12MA-LICENSE.txt` and `licenses/D3D12MA-NOTICES.txt`) and `crates/larp-ultrawide/CREDITS.txt` (shipped as `licenses/VI-Ultrawide-CREDITS.txt`). The in-game panels use the Inter typeface by Rasmus Andersson (https://rsms.me/inter/), subset and embedded in `fireball.exe`, under the SIL Open Font License 1.1 (shipped as `licenses/Inter-OFL.txt`).
 
 Each binary release must be published alongside equivalent access to the complete corresponding source for that exact build at no additional charge, including its build scripts, shader sources, and launcher sources when applicable. See [GPLv3 section 6](https://www.gnu.org/licenses/gpl-3.0.html#section6).
 

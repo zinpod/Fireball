@@ -177,3 +177,86 @@ pub(crate) fn glyph(c: char) -> [[bool; 2 * WIDTH]; 2 * HEIGHT] {
     }
     out
 }
+
+/// Fireball: the panels' text in Inter (the launcher's text face, SIL OFL 1.1, see
+/// `OFL-Inter.txt`), two weights, subset to the characters panels use. A character Inter
+/// does not have is drawn with the hand-made glyphs above.
+pub(super) mod smooth {
+    use std::collections::HashMap;
+    use std::sync::{Mutex, OnceLock};
+
+    static REGULAR: &[u8] = include_bytes!("inter-500.ttf");
+    static BOLD: &[u8] = include_bytes!("inter-700.ttf");
+
+    fn face(bold: bool) -> Option<&'static fontdue::Font> {
+        static FACES: OnceLock<[Option<fontdue::Font>; 2]> = OnceLock::new();
+        let faces = FACES.get_or_init(|| {
+            [REGULAR, BOLD].map(|bytes| fontdue::Font::from_bytes(bytes, fontdue::FontSettings::default()).ok())
+        });
+        faces[usize::from(bold)].as_ref()
+    }
+
+    /// A glyph at a size: its placement and coverage (row-major, top row first).
+    pub(in super::super) struct Glyph {
+        pub(in super::super) left: i32,
+        /// From the baseline up to the glyph's top row.
+        pub(in super::super) top: i32,
+        pub(in super::super) width: usize,
+        pub(in super::super) height: usize,
+        pub(in super::super) advance: f32,
+        pub(in super::super) coverage: Vec<u8>,
+    }
+
+    type Key = (char, bool, u32);
+    static CACHE: Mutex<Option<HashMap<Key, std::sync::Arc<Glyph>>>> = Mutex::new(None);
+
+    /// `c` at `size` pixels an em, or `None` when Inter does not have it.
+    pub(in super::super) fn glyph(c: char, bold: bool, size: f32) -> Option<std::sync::Arc<Glyph>> {
+        let font = face(bold)?;
+        if font.lookup_glyph_index(c) == 0 {
+            return None;
+        }
+        let key = (c, bold, (size * 4.0).round() as u32);
+        let mut cache = CACHE.lock().unwrap_or_else(|e| e.into_inner());
+        let cache = cache.get_or_insert_with(HashMap::new);
+        if cache.len() > 4096 {
+            cache.clear();
+        }
+        Some(
+            cache
+                .entry(key)
+                .or_insert_with(|| {
+                    let (m, coverage) = font.rasterize(c, size);
+                    std::sync::Arc::new(Glyph {
+                        left: m.xmin,
+                        top: m.ymin + m.height as i32,
+                        width: m.width,
+                        height: m.height,
+                        advance: m.advance_width,
+                        coverage,
+                    })
+                })
+                .clone(),
+        )
+    }
+
+    /// How wide `text` is at `size`, in pixels (a missing character counts `fallback`).
+    pub(in super::super) fn width(text: &str, bold: bool, size: f32, fallback: f32) -> f32 {
+        text.chars().map(|c| glyph(c, bold, size).map_or(fallback, |g| g.advance)).sum()
+    }
+
+    #[cfg(test)]
+    mod tests {
+        #[test]
+        fn both_weights_load_and_have_the_panels_characters() {
+            for bold in [false, true] {
+                for c in ' '..='~' {
+                    assert!(super::glyph(c, bold, 16.0).is_some(), "{c:?}");
+                }
+            }
+            let a = super::glyph('A', false, 16.0).unwrap();
+            assert!(a.width > 0 && a.height > 0 && a.advance > 5.0 && a.top > 8);
+            assert!(super::width("Frame generation", false, 16.0, 10.0) < 16.0 * 12.0);
+        }
+    }
+}

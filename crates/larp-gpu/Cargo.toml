@@ -30,6 +30,7 @@ windows = { workspace = true, features = [
     "Win32_System_Threading",
     "Win32_UI_WindowsAndMessaging",
 ] }
+fontdue = "0.9.5"
 
 # D3D12 Memory Allocator (`d3d12ma/`, `build.rs`).
 [build-dependencies]

@@ -83,7 +83,7 @@ def report_path(name, protected, kind):
 TOOLS = {"fireball.exe", "fireball-launcher.exe"}
 STATIC = set("""LICENSE README.md CHANGELOG.md linux/README.md linux/run.sh linux/setup.sh
 linux/common.sh scripts/get-runtimes.ps1 licenses/D3D12MA-LICENSE.txt
-licenses/D3D12MA-NOTICES.txt licenses/VI-Ultrawide-CREDITS.txt""".split())
+licenses/D3D12MA-NOTICES.txt licenses/VI-Ultrawide-CREDITS.txt licenses/Inter-OFL.txt""".split())
 SHADER = re.compile(r"shader-replace/[0-9a-f]{16}\.(?:compute|pixel|vertex|mesh)"
                     r"\.(?:dxil|views|interface|cbvs|srvs|tsrvs|tuavs)")
 OD = "shader-replace/nvidia-od/191ecaed66eea3b1.compute.dxil"

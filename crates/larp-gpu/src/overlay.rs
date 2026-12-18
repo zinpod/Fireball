@@ -39,6 +39,8 @@ pub enum Tone {
     Later,
     /// A colour of its own (the performance panel's memory pools).
     Rgb([u8; 3]),
+    /// Fireball: dark text on a pill of this colour (the performance card's badges).
+    Badge([u8; 3]),
 }
 
 /// What a row is, which sets its height and its background.
@@ -490,7 +492,7 @@ fn tone(t: Tone) -> [u8; 3] {
         Tone::Fixed => p.warn,
         Tone::Now => p.ok,
         Tone::Later => p.warn,
-        Tone::Rgb(colour) => colour,
+        Tone::Rgb(colour) | Tone::Badge(colour) => colour,
     }
 }
 
@@ -595,9 +597,13 @@ fn raster(panel: &Panel, look: Look) -> Picture {
         fill(width - one, 0, width, height, p.border_strong);
     }
     let mut y = top(panel, &look);
-    // Text, drawn once the bands are down: column, top before scaling, the
-    // glyphs' size (1, or 2 for a head row's first span), text, colour.
-    let mut texts: Vec<(u32, u32, u32, &str, [u8; 3])> = Vec::new();
+    // Rounded shapes drawn once the plain bands are down: left, top, right,
+    // bottom (picture pixels), radius, colour.
+    let mut shapes: Vec<([f32; 4], f32, [u8; 3])> = Vec::new();
+    // Text, drawn last: column, top before scaling, the size (1, or 2 for a
+    // head row's first span), text, colour, bold, the column the next span
+    // starts at, a pill behind it, and its row's top and bottom.
+    let mut texts: Vec<Text> = Vec::new();
     for row in &panel.rows {
         let rh = row_height(&row.band, &look);
         let (y0, y1) = (px(y), px(y + rh));
@@ -607,10 +613,13 @@ fn raster(panel: &Panel, look: Look) -> Picture {
                 fill(one, y1.saturating_sub(one), width - one, y1, p.border);
             }
             Band::Selected | Band::Slider { selected: true, .. } => {
-                let left = px(look.margin / 2);
-                let right = width.saturating_sub(left);
-                fill(left, y0, right, y1, p.selected_band());
-                fill(left, y0, left + px(3).max(1), y1, p.accent);
+                // Fireball: a rounded ember highlight with a bright edge at its left.
+                let left = px(look.margin / 2) as f32;
+                let right = width.saturating_sub(px(look.margin / 2)) as f32;
+                let (top, bottom) = (y0 as f32 + one as f32, y1 as f32 - one as f32);
+                let r = px(7) as f32;
+                shapes.push(([left, top, right, bottom], r, p.selected_band()));
+                shapes.push(([left, top, left + px(4).max(2) as f32, bottom], px(2) as f32, p.accent));
             }
             Band::Rule => {
                 let line = px(y + rh / 2);
@@ -621,21 +630,24 @@ fn raster(panel: &Panel, look: Look) -> Picture {
                 // (two of bar, one of gap) before scaling.
                 let (left, right) = (look.margin, w - look.margin);
                 let base = y + rh - 1;
-                // Fireball: the graph sits on a panel of its own.
-                fill(px(left), y0, px(right), px(base), p.bg_elevated);
-                fill(px(left), px(base), px(right), y1, p.border);
-                let shown = bars.len().min(((right - left) / 3) as usize);
-                let mut x = right - shown as u32 * 3;
+                // Fireball: the graph sits on a rounded panel of its own.
+                shapes.push(([px(left) as f32, y0 as f32, px(right) as f32, px(base) as f32], px(6) as f32, p.bg_elevated));
+                let shown = bars.len().min(((right - left - 4) / 3) as usize);
+                let mut x = right - 2 - shown as u32 * 3;
+                let mut graph: Vec<([f32; 4], f32, [u8; 3])> = Vec::new();
                 for &(tall, tone_of) in &bars[bars.len() - shown..] {
-                    let bar = (u32::from(tall) * (rh - 2) / 255).max(u32::from(tall > 0));
+                    let bar = (u32::from(tall) * (rh - 4) / 255).max(u32::from(tall > 0));
                     let colour = tone(tone_of);
-                    fill(px(x), px(base - bar), px(x + 2), px(base), colour);
-                    // Fireball: a dot over each hitch, so spikes stand out.
-                    if colour == p.danger && base - bar >= y + 3 {
-                        fill(px(x), px(base - bar - 3), px(x + 2), px(base - bar - 1), colour);
+                    let (bx0, bx1) = (px(x) as f32, px(x + 2) as f32);
+                    graph.push(([bx0, px(base - bar) as f32, bx1, px(base) as f32], 0.0, colour));
+                    // Fireball: a round dot over each hitch, so spikes stand out.
+                    if colour == p.danger && base - bar >= y + 4 {
+                        let (cx, cy, r) = ((bx0 + bx1) / 2.0, px(base - bar - 2) as f32, px(2) as f32 + 0.5);
+                        graph.push(([cx - r, cy - r, cx + r, cy + r], r, colour));
                     }
                     x += 3;
                 }
+                shapes.extend(graph);
                 y += rh;
                 continue;
             }
@@ -643,17 +655,21 @@ fn raster(panel: &Panel, look: Look) -> Picture {
                 let (left, right) = (px(look.margin), px(w - look.margin));
                 let (top, bottom) = (px(y + 1), px(y + 1 + u32::from(*thick)));
                 let bottom = bottom.max(top + 1);
-                fill(left, top, right, bottom, p.surface);
+                // Fireball: a rounded track and parts.
+                let r = (bottom - top) as f32 / 2.0;
+                shapes.push(([left as f32, top as f32, right as f32, bottom as f32], r, p.surface));
                 let along = |at: u64| left + (at * u64::from(right - left) / u64::from(u16::MAX)) as u32;
                 let mut at = 0u64;
                 for &(len, colour) in parts {
                     let next = (at + u64::from(len)).min(u64::from(u16::MAX));
-                    fill(along(at), top, along(next), bottom, colour);
+                    if along(next) > along(at) {
+                        shapes.push(([along(at) as f32, top as f32, along(next) as f32, bottom as f32], r, colour));
+                    }
                     at = next;
                 }
                 if let Some(mark) = mark {
                     let x = along(u64::from(*mark)).min(right - one);
-                    fill(x, y0, x + one, y1, p.fg);
+                    shapes.push(([x as f32, y0 as f32, (x + one) as f32, y1 as f32], 0.0, p.fg));
                 }
                 y += rh;
                 continue;
@@ -664,15 +680,18 @@ fn raster(panel: &Panel, look: Look) -> Picture {
             let edge = |col| px(look.margin + u32::from(col) * CELL_W);
             let (left, right) = (edge(start), edge(end));
             let mid = y + rh / 2;
-            fill(left, px(mid - 2), right, px(mid + 2), p.border_strong);
             let x = left + (u64::from(right.saturating_sub(left)) * u64::from(mark) / u64::from(u16::MAX)) as u32;
-            fill(left, px(mid - 2), x, px(mid + 2), p.accent);
-            fill(x.saturating_sub(px(3)), px(mid - 8), x + px(3), px(mid + 8), p.fg);
+            // After the row's highlight: the track, its filled part and the knob.
+            let (t0, t1) = (px(mid - 2) as f32, px(mid + 2) as f32);
+            shapes.push(([left as f32, t0, right as f32, t1], (t1 - t0) / 2.0, p.border_strong));
+            shapes.push(([left as f32, t0, x as f32, t1], (t1 - t0) / 2.0, p.accent));
+            shapes.push(([x.saturating_sub(px(3)) as f32, px(mid - 8) as f32, (x + px(3)) as f32, px(mid + 8) as f32], 0.0, p.fg));
         }
         // Glyphs sit in the middle of their row. In a head row the first
         // span's are twice the size and the others stand on its baseline (a
         // glyph's is 14 of its 18 rows down).
         let head = row.band == Band::Head;
+        let title = row.band == Band::Title;
         let first = y + rh.saturating_sub(GLYPH_H * if head { 2 } else { 1 }) / 2;
         for (n, span) in row.spans.iter().enumerate() {
             let (big, at) = match (head, n) {
@@ -680,7 +699,38 @@ fn raster(panel: &Panel, look: Look) -> Picture {
                 (true, _) => (1, first + 14),
                 (false, _) => (1, first),
             };
-            texts.push((u32::from(span.column), at, big, span.text.as_str(), tone(span.tone)));
+            let next = row.spans.get(n + 1).map_or(panel.columns, |s| s.column.max(span.column));
+            let mut text = Text {
+                column: u32::from(span.column),
+                top: at,
+                big,
+                text: span.text.as_str(),
+                colour: tone(span.tone),
+                bold: (head && n == 0) || (title && n == 0) || span.tone == Tone::Heading,
+                next: u32::from(next),
+                pill: None,
+                band: (y0, y1),
+                follows: head && n > 0,
+            };
+            if let Tone::Badge(colour) = span.tone {
+                text.pill = Some(colour);
+                text.colour = p.bg;
+                text.bold = true;
+            }
+            // Fireball: the menu's pages as tabs, the open one a pill.
+            if title && n > 0 {
+                let name = span.text.trim();
+                if let Some(open) = name.strip_prefix('[').and_then(|t| t.strip_suffix(']')) {
+                    text.text = open;
+                    text.pill = Some(p.accent);
+                    text.colour = p.bg;
+                    text.bold = true;
+                } else {
+                    text.text = name;
+                }
+                text.column += 1;
+            }
+            texts.push(text);
         }
         y += rh;
     }
@@ -688,53 +738,194 @@ fn raster(panel: &Panel, look: Look) -> Picture {
         let stripe = px(2).max(1);
         fill(one, one, width.saturating_sub(one), (one + stripe).min(height), p.accent);
     }
-    for (column, top, big, text, colour) in texts {
-        for (i, c) in text.chars().enumerate() {
-            let column = column + i as u32 * big;
-            if column + big > u32::from(panel.columns) {
-                break;
-            }
-            if c == ' ' {
-                continue;
-            }
-            let glyph = font::glyph(c);
-            let left = look.margin + column * CELL_W + big;
-            // The picture's pixels for one of the glyph's.
-            let k = look.scale * big as f32;
-            let (x0, y0) = (px(left), px(top));
-            // Sampling below uses the rounded origin. Rounding the far
-            // edge separately can lose the final partial column or row.
-            let x1 = (x0 + (glyph[0].len() as f32 * k).ceil() as u32).min(width);
-            let y1 = (y0 + (GLYPH_H as f32 * k).ceil() as u32).min(height);
-            for y in y0..y1 {
-                let (v0, v1) = ((y - y0) as f32 / k, (y + 1 - y0) as f32 / k);
-                for x in x0..x1 {
-                    let (u0, u1) = ((x - x0) as f32 / k, (x + 1 - x0) as f32 / k);
-                    let mut cover = 0.0f32;
-                    for gy in (v0 as usize)..glyph.len().min(v1.ceil() as usize) {
-                        let tall = v1.min(gy as f32 + 1.0) - v0.max(gy as f32);
-                        for gx in (u0 as usize)..glyph[gy].len().min(u1.ceil() as usize) {
-                            if glyph[gy][gx] {
-                                cover += tall * (u1.min(gx as f32 + 1.0) - u0.max(gx as f32));
-                            }
-                        }
-                    }
-                    let cover = (cover / ((u1 - u0) * (v1 - v0))).clamp(0.0, 1.0);
-                    if cover > 0.0 {
-                        let at = (y * width + x) as usize;
-                        let under = pixels[at];
-                        pixels[at] = std::array::from_fn(|n| {
-                            (f32::from(under[n]) + (f32::from(colour[n]) - f32::from(under[n])) * cover).round() as u8
-                        });
-                    }
-                }
-            }
-        }
+    for (rect, r, colour) in shapes {
+        rounded_rect(&mut pixels, width, height, rect, r, colour);
+    }
+    let mut end = 0.0f32;
+    for t in &texts {
+        let after = if t.follows { Some(end + 6.0 * look.scale) } else { None };
+        end = draw_text(&mut pixels, width, height, panel, &look, t, after);
+    }
+    if look.border {
+        round_corners(&mut pixels, width, height, corner_radius(&look, width, height), one, p.border_strong);
     }
     Picture {
         width,
         height,
         pixels,
+    }
+}
+
+/// A span to draw (see [`raster`]).
+struct Text<'a> {
+    column: u32,
+    top: u32,
+    big: u32,
+    text: &'a str,
+    colour: [u8; 3],
+    bold: bool,
+    next: u32,
+    pill: Option<[u8; 3]>,
+    band: (u32, u32),
+    /// In a head row, a span after the first: set right after the one before it.
+    follows: bool,
+}
+
+/// Fireball: the panels' corner radius, before scaling.
+const RADIUS: u32 = 12;
+
+/// The rounded corners' radius of a panel drawn with `look`, in its pixels.
+fn corner_radius(look: &Look, width: u32, height: u32) -> u32 {
+    if !look.border {
+        return 0;
+    }
+    look.px(RADIUS).min(width / 2).min(height / 2)
+}
+
+/// Pixels of row `y` (from the top or the bottom edge) outside a corner of radius `r`, at
+/// each end of the row: those whose centre is outside the circle. Neither drawn nor copied.
+fn corner_inset(r: u32, y: u32) -> u32 {
+    if y >= r {
+        return 0;
+    }
+    let rf = r as f32;
+    let dy = rf - (y as f32 + 0.5);
+    let half = (rf * rf - dy * dy).max(0.0).sqrt();
+    ((rf - half - 0.5).ceil().max(0.0) as u32).min(r)
+}
+
+/// `colour` over the pixel at `at`, by `cover` (0 to 1).
+fn over(pixels: &mut [[u8; 3]], at: usize, colour: [u8; 3], cover: f32) {
+    if cover <= 0.0 {
+        return;
+    }
+    let under = pixels[at];
+    pixels[at] = if cover >= 1.0 {
+        colour
+    } else {
+        std::array::from_fn(|n| (f32::from(under[n]) + (f32::from(colour[n]) - f32::from(under[n])) * cover).round() as u8)
+    };
+}
+
+/// A rectangle with corners of radius `r`, its edges smoothed.
+fn rounded_rect(pixels: &mut [[u8; 3]], width: u32, height: u32, [x0, y0, x1, y1]: [f32; 4], r: f32, colour: [u8; 3]) {
+    if x1 <= x0 || y1 <= y0 {
+        return;
+    }
+    let r = r.min((x1 - x0) / 2.0).min((y1 - y0) / 2.0).max(0.0);
+    let (cx, cy) = ((x0 + x1) / 2.0, (y0 + y1) / 2.0);
+    let (hx, hy) = ((x1 - x0) / 2.0 - r, (y1 - y0) / 2.0 - r);
+    for y in (y0.floor().max(0.0) as u32)..(y1.ceil() as u32).min(height) {
+        for x in (x0.floor().max(0.0) as u32)..(x1.ceil() as u32).min(width) {
+            let qx = (x as f32 + 0.5 - cx).abs() - hx;
+            let qy = (y as f32 + 0.5 - cy).abs() - hy;
+            let outside = qx.max(0.0).hypot(qy.max(0.0)) + qx.max(qy).min(0.0) - r;
+            over(pixels, (y * width + x) as usize, colour, (0.5 - outside).clamp(0.0, 1.0));
+        }
+    }
+}
+
+/// A panel's rounded corners: the pixels outside them are never copied ([`corner_inset`]);
+/// a border line follows the curve inside.
+fn round_corners(pixels: &mut [[u8; 3]], width: u32, height: u32, r: u32, line: u32, colour: [u8; 3]) {
+    let rf = r as f32;
+    for y in 0..r {
+        for x in 0..r {
+            if x < corner_inset(r, y) {
+                continue;
+            }
+            let d = (rf - (x as f32 + 0.5)).hypot(rf - (y as f32 + 0.5));
+            let cover = (d - (rf - line as f32 - 0.5)).clamp(0.0, 1.0);
+            for (cx, cy) in [(x, y), (width - 1 - x, y), (x, height - 1 - y), (width - 1 - x, height - 1 - y)] {
+                over(pixels, (cy * width + cx) as usize, colour, cover);
+            }
+        }
+    }
+}
+
+/// A span's text in Inter ([`font::smooth`]), a character it does not have in the
+/// hand-made glyphs; on a pill when it has one. A span that ends at the panel's right edge
+/// is set flush right; none runs into the next span.
+/// `after`: where a span that follows another starts (when not flush right). Returns where
+/// the text ends.
+fn draw_text(pixels: &mut [[u8; 3]], width: u32, height: u32, panel: &Panel, look: &Look, t: &Text, after: Option<f32>) -> f32 {
+    let k = look.scale * t.big as f32;
+    let size = 15.0 * k;
+    let fallback = CELL_W as f32 * k;
+    let text_width = font::smooth::width(t.text, t.bold, size, fallback);
+    let left = (look.margin + t.column * CELL_W) as f32 * look.scale;
+    let limit = if t.next >= u32::from(panel.columns) {
+        (width as f32 - look.margin as f32 * look.scale).max(left)
+    } else {
+        ((look.margin + t.next * CELL_W) as f32 * look.scale - 4.0 * look.scale).max(left)
+    };
+    let flush_right = t.column + t.text.chars().count() as u32 * t.big >= u32::from(panel.columns) && t.pill.is_none();
+    let mut x = match after {
+        _ if flush_right => (limit - text_width).max(left),
+        Some(after) => after.max(look.margin as f32 * look.scale),
+        None => left,
+    };
+    let baseline = (t.top as f32 + 14.0 * t.big as f32) * look.scale;
+    if let Some(colour) = t.pill {
+        let pad = 7.0 * look.scale;
+        let (top, bottom) = (t.band.0 as f32 + 4.0 * look.scale, t.band.1 as f32 - 4.0 * look.scale);
+        rounded_rect(pixels, width, height, [x - pad, top, x + text_width + pad, bottom], (bottom - top) / 2.0, colour);
+    }
+    for c in t.text.chars() {
+        if x >= limit {
+            break;
+        }
+        if let Some(g) = font::smooth::glyph(c, t.bold, size) {
+            let gx = x.round() as i32 + g.left;
+            let gy = baseline.round() as i32 - g.top;
+            for row in 0..g.height {
+                let py = gy + row as i32;
+                if py < 0 || py >= height as i32 {
+                    continue;
+                }
+                for col in 0..g.width {
+                    let pxl = gx + col as i32;
+                    if pxl < 0 || pxl as f32 >= limit || pxl >= width as i32 {
+                        continue;
+                    }
+                    let cover = f32::from(g.coverage[row * g.width + col]) / 255.0;
+                    over(pixels, (py as u32 * width + pxl as u32) as usize, t.colour, cover);
+                }
+            }
+            x += g.advance;
+        } else {
+            if c != ' ' {
+                bitmap_glyph(pixels, width, height, c, x, baseline - 14.0 * k, k, t.colour);
+            }
+            x += fallback;
+        }
+    }
+    x
+}
+
+/// One of the hand-made glyphs ([`font::glyph`]) with its top left at (`x`, `y`), `k`
+/// pixels for each of its own.
+#[allow(clippy::too_many_arguments)]
+fn bitmap_glyph(pixels: &mut [[u8; 3]], width: u32, height: u32, c: char, x: f32, y: f32, k: f32, colour: [u8; 3]) {
+    let glyph = font::glyph(c);
+    let (x0, y0) = (x.round().max(0.0) as u32, y.round().max(0.0) as u32);
+    let x1 = (x0 + (glyph[0].len() as f32 * k).ceil() as u32).min(width);
+    let y1 = (y0 + (GLYPH_H as f32 * k).ceil() as u32).min(height);
+    for y in y0..y1 {
+        let (v0, v1) = ((y - y0) as f32 / k, (y + 1 - y0) as f32 / k);
+        for x in x0..x1 {
+            let (u0, u1) = ((x - x0) as f32 / k, (x + 1 - x0) as f32 / k);
+            let mut cover = 0.0f32;
+            for gy in (v0 as usize)..glyph.len().min(v1.ceil() as usize) {
+                let tall = v1.min(gy as f32 + 1.0) - v0.max(gy as f32);
+                for gx in (u0 as usize)..glyph[gy].len().min(u1.ceil() as usize) {
+                    if glyph[gy][gx] {
+                        cover += tall * (u1.min(gx as f32 + 1.0) - u0.max(gx as f32));
+                    }
+                }
+            }
+            over(pixels, (y * width + x) as usize, colour, (cover / ((u1 - u0) * (v1 - v0))).clamp(0.0, 1.0));
+        }
     }
 }
 
@@ -906,6 +1097,33 @@ mod copy {
         buffer: ID3D12Resource,
         footprint: D3D12_PLACED_SUBRESOURCE_FOOTPRINT,
         inset: u32,
+        /// Its rounded corners' radius: the pixels outside them are not copied.
+        radius: u32,
+    }
+
+    /// The copies of a `width` x `height` panel with corners of `radius`: first row, row
+    /// after the last, and pixels left out at each end.
+    #[cfg(test)]
+    pub(super) fn corner_copies_for_tests(width: u32, height: u32, radius: u32) -> Vec<(u32, u32, u32)> {
+        corner_copies(width, height, radius)
+    }
+
+    fn corner_copies(width: u32, height: u32, radius: u32) -> Vec<(u32, u32, u32)> {
+        let r = radius.min(width / 2).min(height / 2);
+        let mut copies = vec![(r, height - r, 0)];
+        let mut y = 0;
+        while y < r {
+            let cut = super::corner_inset(r, y);
+            let mut end = y + 1;
+            while end < r && super::corner_inset(r, end) == cut {
+                end += 1;
+            }
+            copies.push((y, end, cut));
+            copies.push((height - end, height - y, cut));
+            y = end;
+        }
+        copies.retain(|&(top, bottom, cut)| top < bottom && 2 * cut < width);
+        copies
     }
 
     /// Between the corner's panel and the output's edges, before scaling.
@@ -1052,6 +1270,7 @@ mod copy {
         output: Output,
         texel: Texel,
         inset: u32,
+        radius: u32,
     ) -> Option<Prepared> {
         let pitch = (u64::from(picture.width) * texel.bytes() as u64)
             .next_multiple_of(u64::from(D3D12_TEXTURE_DATA_PITCH_ALIGNMENT));
@@ -1068,7 +1287,7 @@ mod copy {
         };
         // SAFETY: the new mapped buffer holds pitch bytes for each row.
         unsafe { encode_with_white(picture, texel, data, pitch as usize, output.pq_white) };
-        Some(Prepared { buffer, footprint, inset })
+        Some(Prepared { buffer, footprint, inset, radius })
     }
 
     pub(super) fn prepare_corner(panel: &Panel, output: Output) -> Option<Prepared> {
@@ -1076,7 +1295,8 @@ mod copy {
         let format = output.format;
         let look = corner_look(panel, output)?;
         let picture = raster(panel, look);
-        prepare(host, &picture, output, texel(format)?, look.px(CORNER_INSET))
+        let radius = super::corner_radius(&look, picture.width, picture.height);
+        prepare(host, &picture, output, texel(format)?, look.px(CORNER_INSET), radius)
     }
 
     /// Records into `list` the copies of the panels shown into `back` (in
@@ -1149,7 +1369,8 @@ mod copy {
             let look = d.look?;
             let picture = raster(&d.source, look);
             let inset = if place == Place::Middle { 0 } else { look.px(CORNER_INSET) };
-            d.panel = Some(prepare(host, &picture, output, texel, inset)?);
+            let radius = super::corner_radius(&look, picture.width, picture.height);
+            d.panel = Some(prepare(host, &picture, output, texel, inset, radius)?);
         }
         record_prepared(list, back, width, height, place, room, d.panel.as_ref()?)
     }
@@ -1204,8 +1425,8 @@ mod copy {
         room: Room,
         panel: &Prepared,
     ) -> Option<(ID3D12Resource, [u32; 4])> {
-        let Prepared { buffer, footprint, inset } = panel;
-        let inset = *inset;
+        let Prepared { buffer, footprint, inset, radius } = panel;
+        let (inset, radius) = (*inset, *radius);
         let f = footprint.Footprint;
         if f.Width + inset > width || f.Height + inset > height {
             return None;
@@ -1231,7 +1452,17 @@ mod copy {
         // SAFETY: an open list; the back buffer is a copy destination and
         // holds the footprint at (x, y); the caller keeps the buffer until
         // the list has run.
-        unsafe { list.CopyTextureRegion(&to, x, y, 0, &from, None) };
+        if radius == 0 {
+            unsafe { list.CopyTextureRegion(&to, x, y, 0, &from, None) };
+        } else {
+            // Fireball: rounded corners. The middle rows in one copy, then the corner rows in
+            // runs of the same inset, from the top and from the bottom (`super::corner_inset`).
+            for (top, bottom, cut) in corner_copies(f.Width, f.Height, radius) {
+                let part = D3D12_BOX { left: cut, top, front: 0, right: f.Width - cut, bottom, back: 1 };
+                // SAFETY: as above; the box is inside the footprint.
+                unsafe { list.CopyTextureRegion(&to, x + cut, y + top, 0, &from, Some(&part)) };
+            }
+        }
         Some((buffer.clone(), [x, y, f.Width, f.Height]))
     }
 
@@ -1495,17 +1726,41 @@ mod theme_tests {
     use super::*;
 
     #[test]
-    fn small_f9_glyphs_keep_the_last_partial_column() {
+    fn small_f9_text_is_drawn_at_its_column() {
         let look = Look::corner(0.5625); // 75% at 96 DPI.
         let mut panel = Panel { columns: 5, rows: vec![Row { band: Band::Plain, spans: vec![] }] };
         let blank = raster(&panel, look);
         panel.rows[0].spans.push(Span { column: 2, text: "H".into(), tone: Tone::Text });
         let image = raster(&panel, look);
-        let x = look.px(look.margin + 2 * CELL_W + 1) + 5;
-        assert!((0..image.height).any(|y| {
-            let i = (y * image.width + x) as usize;
-            image.pixels[i] != blank.pixels[i]
-        }));
+        let changed = |x: u32| {
+            (0..image.height).any(|y| {
+                let i = (y * image.width + x) as usize;
+                image.pixels[i] != blank.pixels[i]
+            })
+        };
+        let left = look.px(look.margin + 2 * CELL_W);
+        assert!((left..left + look.px(CELL_W)).any(changed));
+        assert!(!(0..left.saturating_sub(1)).any(changed));
+    }
+
+    #[test]
+    fn rounded_corners_are_neither_drawn_nor_copied() {
+        assert_eq!(corner_inset(12, 0), 9);
+        assert_eq!(corner_inset(12, 11), 0);
+        assert_eq!(corner_inset(12, 12), 0);
+        assert!((0..12).map(|y| corner_inset(12, y)).is_sorted_by(|a, b| a >= b));
+        let copies = copy::corner_copies_for_tests(200, 100, 12);
+        // Every row once; each row's pixels the panel minus the corners.
+        let mut rows = vec![0u32; 100];
+        for &(top, bottom, cut) in &copies {
+            for y in top..bottom {
+                rows[y as usize] += 1;
+                let from_edge = y.min(99 - y);
+                assert_eq!(cut, corner_inset(12, from_edge));
+            }
+        }
+        assert!(rows.iter().all(|&n| n == 1));
+        assert!(copies.len() < 30);
     }
 
     #[test]
@@ -1550,5 +1805,91 @@ mod theme_tests {
         assert_eq!(custom.accent, [0xff, 0x55, 0x00]);
         assert_eq!(custom.ok, [0x00, 0xff, 0x88]);
         assert_eq!(custom.fg, OverlayPalette::OBSIDIAN.fg);
+    }
+}
+
+/// Fireball: writes sample panels as pictures for a look at the design
+/// (`cargo test -p larp-gpu --lib overlay::preview -- --ignored`, `LARP_OVERLAY_PREVIEW_DIR`).
+#[cfg(test)]
+mod preview {
+    use super::*;
+
+    fn bmp(path: &std::path::Path, picture: &Picture, radius: u32) {
+        let (w, h) = (picture.width, picture.height);
+        let pad = (4 - (w * 3) % 4) % 4;
+        let size = 54 + (w * 3 + pad) * h;
+        let mut out = Vec::with_capacity(size as usize);
+        out.extend(b"BM");
+        for v in [size, 0, 54, 40] {
+            out.extend(v.to_le_bytes());
+        }
+        out.extend((w as i32).to_le_bytes());
+        out.extend((h as i32).to_le_bytes());
+        out.extend(1u16.to_le_bytes());
+        out.extend(24u16.to_le_bytes());
+        for v in [0u32, 0, 2835, 2835, 0, 0] {
+            out.extend(v.to_le_bytes());
+        }
+        for y in (0..h).rev() {
+            let cut = corner_inset(radius, y.min(h - 1 - y));
+            for x in 0..w {
+                // What the copies leave out shows the game: a light backdrop here.
+                let [r, g, b] = if x < cut || x >= w - cut { [0x8a, 0x9b, 0xb0] } else { picture.pixels[(y * w + x) as usize] };
+                out.extend([b, g, r]);
+            }
+            out.extend(std::iter::repeat_n(0u8, pad as usize));
+        }
+        std::fs::write(path, out).unwrap();
+    }
+
+    fn row(band: Band, spans: Vec<(u16, &str, Tone)>) -> Row {
+        Row { band, spans: spans.into_iter().map(|(column, text, tone)| Span { column, text: text.into(), tone }).collect() }
+    }
+
+    #[test]
+    #[ignore = "writes pictures for a look"]
+    fn write_samples() {
+        let dir = std::path::PathBuf::from(std::env::var("LARP_OVERLAY_PREVIEW_DIR").unwrap_or_else(|_| ".".into()));
+        let menu = Panel {
+            columns: 76,
+            rows: vec![
+                row(Band::Title, vec![(1, "FIREBALL", Tone::Value), (39, "[Picture]", Tone::Value), (49, " HDR & FX ", Tone::Dim), (60, " Untested ", Tone::Dim), (71, " Controls ", Tone::Dim)]),
+                row(Band::Plain, vec![(1, "Limiter:", Tone::Dim), (10, "GPU-bound (87% busy)", Tone::Fixed)]),
+                row(Band::Plain, vec![(1, "Display, performance, upscaling, and world density.", Tone::Dim), (69, "10/18", Tone::Dim)]),
+                row(Band::Rule, vec![]),
+                row(Band::Plain, vec![(2, "Window mode", Tone::Text), (37, "default (borderless)", Tone::Value), (63, "now", Tone::Now)]),
+                row(Band::Plain, vec![(2, "Frame-rate cap", Tone::Text), (37, "60", Tone::Value), (63, "now", Tone::Now)]),
+                row(Band::Plain, vec![(2, "Upscaler", Tone::Text), (37, "dlss", Tone::Value), (63, "now, resets", Tone::Now)]),
+                row(Band::Selected, vec![(2, "Frame generation", Tone::Heading), (37, "default (off)", Tone::Value), (63, "now", Tone::Now)]),
+                row(Band::Slider { selected: false, start: 37, end: 60, mark: 20000 }, vec![(2, "Upscaler sharpening", Tone::Text), (63, "now", Tone::Now)]),
+                row(Band::Plain, vec![(2, "NVIDIA Reflex", Tone::Text), (37, "default (on)", Tone::Value), (63, "next start", Tone::Later)]),
+                row(Band::Rule, vec![]),
+                row(Band::Plain, vec![(1, "Pictures generated between the title's frames: one, two or three to each.", Tone::Text)]),
+                row(Band::Plain, vec![(1, "Takes effect at once.", Tone::Now)]),
+                row(Band::Rule, vec![]),
+                row(Band::Plain, vec![(1, "Up/Down move   Left/Right page   A/Enter change   B/Esc close   F10 hide", Tone::Dim)]),
+            ],
+        };
+        let p = palette();
+        let bars: Vec<(u8, Tone)> = (0..90)
+            .map(|i| if i % 13 == 5 { (230, Tone::Rgb(p.danger)) } else { (110 + ((i * 37) % 50) as u8, Tone::Value) })
+            .collect();
+        let card = Panel {
+            columns: 30,
+            rows: vec![
+                row(Band::Head, vec![(0, "38", Tone::Rgb(p.warn)), (5, "fps", Tone::Dim), (23, "26.2 ms", Tone::Value)]),
+                row(Band::Plain, vec![(0, "FG 2\u{d7}", Tone::Badge([0xfb, 0x8a, 0x8a])), (8, "DLSS", Tone::Badge([0x67, 0xe8, 0xf9])), (15, "RT", Tone::Badge([0xc4, 0xb5, 0xfd]))]),
+                Row { band: Band::Bars(bars), spans: vec![] },
+                row(Band::Plain, vec![(0, "GPU", Tone::Dim), (10, "CPU", Tone::Dim), (20, "1% LOW", Tone::Dim)]),
+                row(Band::Plain, vec![(0, "97%", Tone::Heading), (10, "41%", Tone::Heading), (20, "18 fps", Tone::Heading)]),
+                row(Band::Plain, vec![(0, "VRAM", Tone::Dim), (16, "9.6 / 10.8 GB", Tone::Heading)]),
+                Row { band: Band::Meter { parts: vec![(58000, p.warn)], mark: None, thick: 5 }, spans: vec![] },
+                row(Band::Plain, vec![(0, "status", Tone::Dim), (16, "\u{25cf} 4 hitches", Tone::Rgb(p.warn))]),
+            ],
+        };
+        for (name, panel, look) in [("f10", &menu, Look::menu(1)), ("f9", &card, Look::corner(1.0)), ("f10-2x", &menu, Look::menu(2))] {
+            let picture = raster(panel, look);
+            bmp(&dir.join(format!("{name}.bmp")), &picture, corner_radius(&look, picture.width, picture.height));
+        }
     }
 }

@@ -769,26 +769,6 @@ mod sampler {
                 rows.push(line("Render", format!("{rw}x{rh} > {ow}x{oh}"), Tone::Value));
             }
             let limiter = super::super::advisor::latest();
-            if Size::of(self.toggles) == Size::Simple {
-                if let Some([one, _, _]) = super::frame_lows(self.minute.iter().copied()) {
-                    rows.push(line("1% low", rate_and_time(one), Tone::Value));
-                } else {
-                    rows.push(line("1% low", "-", Tone::Dim));
-                }
-                // Fireball: the card's and the processors' load at a glance.
-                let busy = f32::from_bits(BUSY.load(Ordering::Relaxed));
-                let cpu = super::cpu_percent().map(|(_, pc, _)| pc);
-                if !busy.is_nan() || cpu.is_some() {
-                    let part = |v: Option<f32>| v.map_or("-".to_owned(), |v| format!("{v:.0}%"));
-                    let gpu = (!busy.is_nan()).then_some(busy);
-                    rows.push(line("GPU / CPU", format!("{} / {}", part(gpu), part(cpu)), Tone::Value));
-                }
-                // The simple panel stays small: only a memory problem.
-                if let Some(d) = limiter.filter(|d| d.is_memory()) {
-                    limiter_rows(&mut rows, &d);
-                }
-                return Panel { columns: COLUMNS, rows };
-            }
             // The frames' times, a bar each, the top of the graph the
             // longest (at least 33.3 ms, a frame at 30 fps); one more than
             // half again as long as the median is a hitch.
@@ -796,7 +776,7 @@ mod sampler {
             sorted.sort_by(f32::total_cmp);
             let median = sorted.get(sorted.len() / 2).copied().unwrap_or(0.0);
             let top = longest.max(1000.0 / 30.0);
-            let bars = self
+            let bars: Vec<_> = self
                 .times
                 .iter()
                 .map(|&ms| {
@@ -804,6 +784,42 @@ mod sampler {
                     ((ms / top * 255.0).clamp(0.0, 255.0) as u8, tone)
                 })
                 .collect();
+            if Size::of(self.toggles) == Size::Simple {
+                // Fireball: the card. What runs as badges, the frames' graph, the card's and
+                // the processors' load and the slowest frames, the card's memory, and how
+                // the graph's frames went.
+                let badges = badges(crate::dlss::upscaler_name(), each, xess, crate::rt::rays_found());
+                if !badges.spans.is_empty() {
+                    rows.push(badges);
+                }
+                rows.push(Row { band: Band::Bars(bars), spans: Vec::new() });
+                let busy = f32::from_bits(BUSY.load(Ordering::Relaxed));
+                let cpu = super::cpu_percent().map(|(_, pc, _)| pc);
+                let part = |v: Option<f32>| v.map_or("-".to_owned(), |v| format!("{v:.0}%"));
+                let low = super::frame_lows(self.minute.iter().copied())
+                    .map_or("-".to_owned(), |[one, _, _]| format!("{:.0} fps", 1000.0 / one.max(0.001)));
+                rows.push(Row {
+                    band: Band::Plain,
+                    spans: vec![span(0, "GPU", Tone::Dim), span(10, "CPU", Tone::Dim), span(20, "1% LOW", Tone::Dim)],
+                });
+                rows.push(Row {
+                    band: Band::Plain,
+                    spans: vec![
+                        span(0, part((!busy.is_nan()).then_some(busy)), Tone::Heading),
+                        span(10, part(cpu), Tone::Heading),
+                        span(20, low, Tone::Heading),
+                    ],
+                });
+                if let Some(g) = crate::host::host().and_then(|h| h.video_memory_groups()) {
+                    rows.extend(vram_card(g[0][1], g[0][0]));
+                }
+                // The simple panel stays small: only a memory problem.
+                if let Some(d) = limiter.filter(|d| d.is_memory()) {
+                    limiter_rows(&mut rows, &d);
+                }
+                rows.push(status_row(&sorted, median));
+                return Panel { columns: COLUMNS, rows };
+            }
             rows.push(Row {
                 band: Band::Bars(bars),
                 spans: Vec::new(),
@@ -873,6 +889,48 @@ mod sampler {
             rows.push(status_row(&sorted, median));
             Panel { columns: COLUMNS, rows }
         }
+    }
+
+    /// Fireball: what runs, as pills: frame generation and its multiple, the upscaler, and
+    /// ray tracing when the title's rays find anything.
+    fn badges(upscaler: Option<&str>, each: u32, xess: Option<u32>, rays: bool) -> Row {
+        let mut spans = Vec::new();
+        let mut column = 0u16;
+        let mut push = |text: String, colour: [u8; 3]| {
+            let width = text.chars().count() as u16 + 3;
+            spans.push(span(column, text, Tone::Badge(colour)));
+            column += width;
+        };
+        let generated = match xess {
+            Some(shown_each) if shown_each > 1 => Some(("XeSS FG", shown_each)),
+            _ if each > 0 => Some(("FG", each + 1)),
+            _ => None,
+        };
+        if let Some((name, times)) = generated {
+            push(format!("{name} {times}\u{d7}"), [0xfb, 0x8a, 0x8a]);
+        }
+        if let Some(upscaler) = upscaler {
+            push(upscaler.to_owned(), [0x67, 0xe8, 0xf9]);
+        }
+        if rays {
+            push("RT".to_owned(), [0xc4, 0xb5, 0xfd]);
+        }
+        Row { band: Band::Plain, spans }
+    }
+
+    /// Fireball: the card's memory as the performance card shows it, a figure and a gold
+    /// bar (red over the budget).
+    fn vram_card(used: u64, budget: u64) -> [Row; 2] {
+        let over = used > budget;
+        let tone = if over { Tone::Fixed } else { Tone::Heading };
+        let label = Row {
+            band: Band::Plain,
+            spans: vec![span(0, "VRAM", Tone::Dim), right(format!("{:.1} / {:.1} GB", gb(used), gb(budget)), tone)],
+        };
+        let share = (u128::from(used.min(budget)) * u128::from(u16::MAX) / u128::from(budget.max(1))) as u16;
+        let colour = if over { super::super::danger_rgb() } else { super::super::warn_rgb() };
+        let bar = Row { band: Band::Meter { parts: vec![(share, colour)], mark: None, thick: 5 }, spans: Vec::new() };
+        [label, bar]
     }
 
     /// Fireball: the headline rate's colour, green when smooth, gold when
