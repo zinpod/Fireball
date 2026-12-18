@@ -5,6 +5,8 @@
 - Fireball now has its own version numbers, starting at 0.8.0. Each new build counts up.
 - The launcher tells you when a new build is out, test builds included, and installs it in one click.
 - Low-end mode (Settings → Display) for cards without RTX: Auto, On or Off.
+- New in-game look: F10 and F9 are rounded cards in the launcher's font, with page tabs, badges, a frame graph and a VRAM bar.
+- Shader preparation now also builds 2,320 pipelines testers saw the game draw, so first visits stutter less.
 - Discord support link in the launcher.
 - Fixed a crash some 6–8 GB cards hit when the game stalls.
 
