@@ -18,8 +18,6 @@ Each binary release must be published alongside equivalent access to the complet
 
 - VODKA source and releases: https://github.com/skuza-oss/vodka
 - VODKA mirror: https://git.gtahub.st/skuza/vodka
-- VODKA community: https://fluxer.gg/KWtkSeP9
-- Support VODKA's author: https://ko-fi.com/skuza
 
 ## Credits
 
