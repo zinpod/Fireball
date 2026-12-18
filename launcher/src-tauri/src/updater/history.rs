@@ -322,6 +322,13 @@ mod tests {
         let found = newest(source, input).unwrap();
         assert_eq!(found.latest_version, "0.8.2");
         assert!(newest(source, vec![fixture(source, "fireball-test-3")]).is_none());
+        // Only early test builds, one of them marked the full (latest) release and the
+        // others pre-releases: nothing to offer, which the check reports as up to date.
+        let mut early: Vec<_> = ["fireball-test-4-lowend", "fireball-test-3", "fireball-test-1"]
+            .map(|tag| fixture(source, tag))
+            .into();
+        early[2].prerelease = true;
+        assert!(newest(source, early).is_none());
     }
 
     #[test]

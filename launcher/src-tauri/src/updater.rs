@@ -340,13 +340,26 @@ pub fn check() -> Result<UpdateInfo> {
     match check_source(Source::GitHub) {
         Ok(info) => Ok(info),
         Err(github) if github.is::<NoReleases>() => Ok(up_to_date()),
-        Err(github) if !MIRROR_ENABLED => Err(github.context(
-            "Could not check for updates right now. Check your internet connection and try again",
-        )),
+        Err(github) if !MIRROR_ENABLED => {
+            let message = if network_failed(&github) {
+                "Could not check for updates right now. Check your internet connection and try again"
+            } else {
+                "Could not check for updates right now"
+            };
+            Err(github.context(message))
+        }
         Err(github) => check_source(Source::Mirror).map_err(|mirror| {
             anyhow!("Could not check for updates. GitHub: {github:#}. git.gtahub.st: {mirror:#}")
         }),
     }
+}
+
+/// Fireball: the connection itself failed (no answer, refused, timed out), rather than an
+/// answer that was not understood. Only then does the message point at the internet.
+fn network_failed(error: &anyhow::Error) -> bool {
+    error.chain().any(|cause| {
+        cause.downcast_ref::<reqwest::Error>().is_some_and(|e| e.is_connect() || e.is_timeout() || e.is_request())
+    })
 }
 
 fn check_source(source: Source) -> Result<UpdateInfo> {
@@ -884,6 +897,21 @@ pub fn install_and_restart(app: &AppHandle, base: &Path, core_exe: &Path, versio
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn only_a_failed_connection_blames_the_internet() {
+        let odd = anyhow::anyhow!("Expected a stable release").context("Parsing GitHub release metadata");
+        assert!(!super::network_failed(&odd));
+        let refused = reqwest::blocking::Client::builder()
+            .timeout(std::time::Duration::from_secs(5))
+            .build()
+            .unwrap()
+            .get("http://127.0.0.1:1/")
+            .send()
+            .unwrap_err();
+        let refused = anyhow::Error::new(refused).context("Checking GitHub for releases");
+        assert!(super::network_failed(&refused));
+    }
+
     #[test]
     fn retry_only_broken_download_connections_once() {
         use std::io::{Error, ErrorKind};
