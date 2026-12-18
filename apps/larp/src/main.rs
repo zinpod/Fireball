@@ -79,7 +79,7 @@ static BUILD_ID: &str = concat!("VODKA-BUILD-ID:", env!("VODKA_BUILD_ID"), ";");
 
 #[derive(Parser)]
 #[command(
-    name = "vodka",
+    name = "fireball",
     version,
     about = "Fireball — Run an Xbox Series title natively on Windows"
 )]
@@ -303,7 +303,7 @@ fn main() -> Result<()> {
     tracing::info!(
         version = env!("CARGO_PKG_VERSION"),
         build = std::hint::black_box(BUILD_ID),
-        "vodka build"
+        "fireball build"
     );
     larp_tracy::thread_name("larp-main");
     larp_tracy::wait_for_profiler();

@@ -802,7 +802,7 @@ fn when_text(when: When) -> (&'static str, Tone) {
 }
 
 fn title_bar(page: usize) -> Row {
-    let mut title = vec![span(1, "Settings", Tone::Heading)];
+    let mut title = vec![span(1, "FIREBALL", Tone::Value)];
     // Reserve two bracket columns per tab and one space after each.
     let mut column = COLUMNS - PAGE_NAMES.iter().map(|name| name.len() as u16 + 3).sum::<u16>();
     for (i, name) in PAGE_NAMES.iter().enumerate() {
@@ -1243,7 +1243,7 @@ mod tests {
         for page in 0..names.len() {
             let title = title_bar(page);
             assert_eq!(title.spans.len(), names.len() + 1);
-            assert_eq!(title.spans[0].text, "Settings");
+            assert_eq!(title.spans[0].text, "FIREBALL");
             let mut end = 0;
             for span in &title.spans {
                 assert!(span.column > end, "{span:?}");

@@ -748,9 +748,10 @@ mod sampler {
             let longest = self.times.iter().copied().fold(0.0f32, f32::max);
             let mut head = Vec::new();
             if n > 0 {
-                let rate = format!("{:.0}", n as f32 * 1000.0 / sum);
+                let fps = n as f32 * 1000.0 / sum;
+                let rate = format!("{fps:.0}");
                 let mut after = rate.chars().count() as u16 * 2 + 1;
-                head.push(span(0, rate, Tone::Heading));
+                head.push(span(0, rate, Tone::Rgb(health_rgb(fps))));
                 if let Some(shown) = shown {
                     let shown = format!("({shown:.0})");
                     let width = shown.chars().count() as u16;
@@ -774,6 +775,14 @@ mod sampler {
                 } else {
                     rows.push(line("1% low", "-", Tone::Dim));
                 }
+                // Fireball: the card's and the processors' load at a glance.
+                let busy = f32::from_bits(BUSY.load(Ordering::Relaxed));
+                let cpu = super::cpu_percent().map(|(_, pc, _)| pc);
+                if !busy.is_nan() || cpu.is_some() {
+                    let part = |v: Option<f32>| v.map_or("-".to_owned(), |v| format!("{v:.0}%"));
+                    let gpu = (!busy.is_nan()).then_some(busy);
+                    rows.push(line("GPU / CPU", format!("{} / {}", part(gpu), part(cpu)), Tone::Value));
+                }
                 // The simple panel stays small: only a memory problem.
                 if let Some(d) = limiter.filter(|d| d.is_memory()) {
                     limiter_rows(&mut rows, &d);
@@ -791,7 +800,7 @@ mod sampler {
                 .times
                 .iter()
                 .map(|&ms| {
-                    let tone = if ms > 1.5 * median { Tone::Fixed } else { Tone::Value };
+                    let tone = if ms > 1.5 * median { Tone::Rgb(super::super::danger_rgb()) } else { Tone::Value };
                     ((ms / top * 255.0).clamp(0.0, 255.0) as u8, tone)
                 })
                 .collect();
@@ -861,7 +870,36 @@ mod sampler {
             if waiting > 0 {
                 rows.push(pipeline_progress(making, waiting));
             }
+            rows.push(status_row(&sorted, median));
             Panel { columns: COLUMNS, rows }
+        }
+    }
+
+    /// Fireball: the headline rate's colour, green when smooth, gold when
+    /// playable, red when low.
+    fn health_rgb(fps: f32) -> [u8; 3] {
+        if fps >= 55.0 {
+            super::super::ok_rgb()
+        } else if fps >= 28.0 {
+            super::super::warn_rgb()
+        } else {
+            super::super::danger_rgb()
+        }
+    }
+
+    /// Fireball: the card's last line, how the graph's frames went: the
+    /// hitches among them (frames more than half again the median).
+    fn status_row(sorted: &[f32], median: f32) -> Row {
+        let spikes = sorted.iter().filter(|&&ms| ms > 1.5 * median).count();
+        let (text, colour) = match spikes {
+            _ if sorted.is_empty() => ("measuring".to_owned(), super::super::other_rgb()),
+            0 => ("smooth".to_owned(), super::super::ok_rgb()),
+            1..=3 => (format!("{spikes} hitch{}", if spikes == 1 { "" } else { "es" }), super::super::warn_rgb()),
+            _ => (format!("stutter: {spikes} hitches"), super::super::danger_rgb()),
+        };
+        Row {
+            band: Band::Plain,
+            spans: vec![span(0, "status", Tone::Dim), right(format!("● {text}"), Tone::Rgb(colour))],
         }
     }
 
@@ -996,6 +1034,24 @@ mod sampler {
                         assert!(span.column as usize + span.text.chars().count() <= COLUMNS as usize, "{d:?}");
                     }
                 }
+            }
+        }
+
+        #[test]
+        fn status_row_fits_and_counts_hitches() {
+            for (times, want) in [
+                (vec![], "measuring"),
+                (vec![10.0; 9], "smooth"),
+                (vec![10.0, 10.0, 10.0, 40.0], "1 hitch"),
+                (vec![10.0, 10.0, 10.0, 10.0, 10.0, 40.0, 40.0, 40.0, 40.0], "stutter: 4 hitches"),
+            ] {
+                let mut sorted = times.clone();
+                sorted.sort_by(f32::total_cmp);
+                let median = sorted.get(sorted.len() / 2).copied().unwrap_or(0.0);
+                let row = status_row(&sorted, median);
+                let value = &row.spans[1];
+                assert!(value.text.ends_with(want), "{}", value.text);
+                assert_eq!(usize::from(value.column) + value.text.chars().count(), usize::from(COLUMNS));
             }
         }
 

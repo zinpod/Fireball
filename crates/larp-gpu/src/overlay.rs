@@ -254,7 +254,7 @@ impl Look {
 }
 
 /// Theme palette for all in-game overlays (F9 performance HUD, F10 settings
-/// menu, and pipeline compilation banner). Mirrors the VODKA launcher's CSS
+/// menu, and pipeline compilation banner). Mirrors the Fireball launcher's CSS
 /// design tokens (`launcher/src/theme.css`), defaulting to **Ember** (dark
 /// volcanic charcoal & orange) and overridable via `LARP_OVERLAY_THEME`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -621,12 +621,19 @@ fn raster(panel: &Panel, look: Look) -> Picture {
                 // (two of bar, one of gap) before scaling.
                 let (left, right) = (look.margin, w - look.margin);
                 let base = y + rh - 1;
+                // Fireball: the graph sits on a panel of its own.
+                fill(px(left), y0, px(right), px(base), p.bg_elevated);
                 fill(px(left), px(base), px(right), y1, p.border);
                 let shown = bars.len().min(((right - left) / 3) as usize);
                 let mut x = right - shown as u32 * 3;
                 for &(tall, tone_of) in &bars[bars.len() - shown..] {
                     let bar = (u32::from(tall) * (rh - 2) / 255).max(u32::from(tall > 0));
-                    fill(px(x), px(base - bar), px(x + 2), px(base), tone(tone_of));
+                    let colour = tone(tone_of);
+                    fill(px(x), px(base - bar), px(x + 2), px(base), colour);
+                    // Fireball: a dot over each hitch, so spikes stand out.
+                    if colour == p.danger && base - bar >= y + 3 {
+                        fill(px(x), px(base - bar - 3), px(x + 2), px(base - bar - 1), colour);
+                    }
                     x += 3;
                 }
                 y += rh;
