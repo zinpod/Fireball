@@ -75,7 +75,7 @@ try {
     Set-FixtureFile "target/$odName" ('2' * 32)
     Set-FixtureFile 'target/shader-replace/nvidia-od/bbbbbbbbbbbbbbbb.compute.dxil' 'unrelated'
     $id = 'VODKA-BUILD-ID:aaaaaaaaaaaa-20260101000000;'
-    Set-FixtureFile 'target/x86_64-pc-windows-msvc/release/vodka.exe' $id
+    Set-FixtureFile 'target/x86_64-pc-windows-msvc/release/fireball.exe' $id
     Set-FixtureFile 'target/launcher/release/larp-launcher.exe' $id
     $native = Join-Path $target 'linux launcher'
     $header = [byte[]]::new(64)
@@ -199,7 +199,7 @@ try {
     $assets = @(& $mirror @mirrorArgs)
     if (Compare-Object @('Fireball-win64.zip', $linuxName, 'SHA256SUMS.txt') $assets) { throw "Unexpected combined assets: $assets" }
     $entries = @(python -B -c "import sys, tarfile; print(*tarfile.open(sys.argv[1]).getnames(), sep='\n')" $linuxArchive)
-    if ($LASTEXITCODE -or 'vodka/vodka-launcher' -notin $entries -or
+    if ($LASTEXITCODE -or 'vodka/fireball-launcher' -notin $entries -or
         @($entries -like '*launcher*').Count -ne 1 -or @($entries -like '*.py').Count -ne 0 -or
         (Compare-Object @($expected | ForEach-Object { "vodka/$_" }) @($entries -like 'vodka/shader-replace/*.*'))) {
         throw "Incorrect Linux archive: $entries"

@@ -79,7 +79,7 @@ export function getLanguage(): Locale {
 /**
  * Fireball: show the product name as "Fireball" in every language. Message keys
  * and translations keep upstream's wording, so only the displayed text changes.
- * File names such as vodka.exe are lower case and stay as they are.
+ * File names such as fireball.exe are lower case and stay as they are.
  */
 export function brand(text: string): string {
   // A folder named VODKA inside a path (C:\Games\VODKA\...) is left as it is.
