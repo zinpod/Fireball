@@ -324,6 +324,8 @@ export default {
   "Connection failed.": "연결할 수 없습니다.",
   "Network request failed.": "네트워크 요청에 실패했습니다.",
   "GPU crash details": "GPU 오류 세부 정보",
+  "Low-end mode": "Low-end mode",
+  "For cards without RTX (GTX 16 series and older, RX 5000 and older). Turns ray tracing off and lowers detail distance when frames drop. Auto turns it on for those cards.": "For cards without RTX (GTX 16 series and older, RX 5000 and older). Turns ray tracing off and lowers detail distance when frames drop. Auto turns it on for those cards.",
   "Save extra details in launcher.log after a GPU crash. May reduce performance.": "GPU 오류 발생 시 launcher.log에 추가 정보를 기록합니다. 성능이 저하될 수 있습니다.",
   "This build needs an x86-64-v3 CPU. Unavailable features: {0}.": "이 버전에는 x86-64-v3 CPU가 필요합니다. 사용할 수 없는 기능은 {0}입니다.",
   "Missing shader-replace folder next to fireball.exe. Extract the full Fireball-win64.zip archive (including shader-replace) into one folder.": "fireball.exe와 같은 위치에 shader-replace 폴더가 없습니다. shader-replace 폴더를 포함한 Fireball-win64.zip의 전체 내용을 한 폴더에 압축 해제하세요.",

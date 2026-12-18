@@ -99,7 +99,40 @@ pub(super) const MANAGED_LARP_ENV_KEYS: &[&str] = &[
     "LARP_MIP_BIAS",
     "LARP_KEPT_MIPS_MB",
     "LARP_DSTORAGE_CACHE_GB",
+    "LARP_SOFT_RT",
+    "LARP_SOFT_RT_MISS",
+    "LARP_DYN_LOD",
 ];
+
+/// Whether low-end mode runs: `on`, `off`, or for `auto` a card whose name says it has no
+/// full ray tracing (GeForce GTX; Radeon RX 5000 and older, Vega).
+pub(crate) fn low_end_wanted(setting: &str, gpu: Option<&str>) -> bool {
+    match setting {
+        "on" => true,
+        "off" => false,
+        _ => gpu.is_some_and(low_end_card),
+    }
+}
+
+/// A card without inline ray queries the game's lighting needs, by its adapter name.
+pub(crate) fn low_end_card(name: &str) -> bool {
+    let lower = name.to_ascii_lowercase();
+    if lower.contains("rtx") {
+        return false;
+    }
+    if lower.contains("geforce gtx") || lower.contains("vega") || lower.contains("radeon vii") {
+        return true;
+    }
+    let Some((_, after)) = lower.split_once("rx ") else { return false };
+    let digits: String = after.chars().take_while(char::is_ascii_digit).collect();
+    match digits.len() {
+        // RX 470, RX 580 and the like.
+        3 => true,
+        // RX 5500 to RX 5700 XT (RDNA 1).
+        4 => digits.starts_with('5'),
+        _ => false,
+    }
+}
 
 /// A `LARP_*` variable (its name in upper case) the launcher owns: cleared before each launch
 /// so a value from an earlier run or the launcher's own environment cannot leak into this one.
@@ -355,6 +388,20 @@ pub(super) fn build(
     child
         .env("LARP_RT", "hardware")
         .env("LARP_ULTRAWIDE", if launch.ultrawide { "1" } else { "0" });
+    // Low-end mode (ported from AURA): software ray walks that miss, the lighting stand-ins and
+    // dynamic detail distance. Set for shader preparation too, so its cache matches Play's.
+    // (Tests do not read this machine's card, so their commands are the same on any PC.)
+    #[cfg(not(test))]
+    let card = || crate::hardware::detect().gpu;
+    #[cfg(test)]
+    let card = || None::<String>;
+    let low_end = launch.low_end != "off" && low_end_wanted(&launch.low_end, card().as_deref());
+    if low_end {
+        child
+            .env("LARP_SOFT_RT", "1")
+            .env("LARP_SOFT_RT_MISS", "1")
+            .env("LARP_DYN_LOD", "15,19,0.5,0.75");
+    }
     // Optional mods never block shader preparation or Play. A missing
     // custom folder is reported in Mods and can be cleared there.
     if kind == Kind::Play || !crate::platform::WRAPPED {
@@ -525,5 +572,28 @@ mod sdl_switch_tests {
                 );
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod low_end_tests {
+    use super::{low_end_card, low_end_wanted};
+
+    #[test]
+    fn auto_turns_low_end_on_only_for_cards_without_full_ray_tracing() {
+        for card in ["NVIDIA GeForce GTX 1660 SUPER", "NVIDIA GeForce GTX 1080 Ti", "AMD Radeon RX 5700 XT", "AMD Radeon RX 580 2048SP", "Radeon RX Vega 56"] {
+            assert!(low_end_wanted("auto", Some(card)), "{card}");
+        }
+        for card in ["NVIDIA GeForce RTX 3060", "NVIDIA GeForce RTX 2060", "AMD Radeon RX 6700 XT", "AMD Radeon RX 7900 XTX", "AMD Radeon RX 9070 XT", "Intel(R) Arc(TM) A770 Graphics"] {
+            assert!(!low_end_wanted("auto", Some(card)), "{card}");
+        }
+        assert!(!low_end_wanted("auto", None));
+        assert!(!low_end_card(""));
+    }
+
+    #[test]
+    fn on_and_off_override_the_card() {
+        assert!(low_end_wanted("on", Some("NVIDIA GeForce RTX 4090")));
+        assert!(!low_end_wanted("off", Some("NVIDIA GeForce GTX 1660 SUPER")));
     }
 }

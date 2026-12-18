@@ -324,6 +324,8 @@ export default {
   "Connection failed.": "連線失敗。",
   "Network request failed.": "網路要求失敗。",
   "GPU crash details": "GPU 當機詳情",
+  "Low-end mode": "Low-end mode",
+  "For cards without RTX (GTX 16 series and older, RX 5000 and older). Turns ray tracing off and lowers detail distance when frames drop. Auto turns it on for those cards.": "For cards without RTX (GTX 16 series and older, RX 5000 and older). Turns ray tracing off and lowers detail distance when frames drop. Auto turns it on for those cards.",
   "Save extra details in launcher.log after a GPU crash. May reduce performance.": "GPU 當機時將更多資訊儲存至 launcher.log。可能會降低效能。",
   "This build needs an x86-64-v3 CPU. Unavailable features: {0}.": "此版本需要支援 x86-64-v3 的處理器。無法使用的功能：{0}。",
   "Missing shader-replace folder next to fireball.exe. Extract the full Fireball-win64.zip archive (including shader-replace) into one folder.": "fireball.exe 所在的目錄中缺少 shader-replace 資料夾。請將 Fireball-win64.zip 的所有內容（包括 shader-replace）解壓縮到同一個資料夾。",

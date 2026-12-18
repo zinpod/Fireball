@@ -48,6 +48,17 @@ These credits were carried over from VODKA unchanged.
 - **GIMZZY** (`GimzzyLarpSrcV3.0.0`, GPL-3.0-or-later) provided the audio crackling fix suite (MMCSS `"Pro Audio"` + `THREAD_PRIORITY_TIME_CRITICAL`, x86_64 MXCSR FTZ+DAZ denormal flushing, 60 ms XMA decoded-ahead lead buffer, pooled XMA/Opus buffers, non-blocking refill, 50 ms dry-hold), RAM/VRAM leak & settle-hitch cures (`drivercache` NVIDIA DXCache working-set trimmer, `sweepfree`, `cardwait`, placed-view shape ring & descriptor normalization), GPU overlap/RT improvements (`sendprep`, `placeline`, `cullfirst`, `LARP_RT_FAST_TRACE`), and `larp-shader` passes (`meshexact`, `interphigh`, `f16native`).
 - **DropItLikeItsHot** (`RicerBoy/DropItLikeItsHot`, GPL-3.0-or-later), **MiniXS** (`Androtim/MiniXS`, GPL-3.0-or-later), and **Boxon** (`CaullenOmdahl/Boxon`, GPL-3.0-or-later) provided `LARP_FILLED_LEVELS` (`#764`), the `descriptor::remake` / `with_host_or_pending` fixes (`#469`/`#471`), 64-way address-striped `watch.rs` + 4 KiB dirty tracking + 2 MiB `cold_skip` + hybrid `frame.rs` spin-sleep + dynamic MMCSS `"Games"` worker boost (`MiniXS #482`).
 
+## Low-end mode
+
+Fireball's low-end mode, for cards without full ray tracing, is ported from **AURA** by **nogueiraaaabb** and contributors (GPL-3.0-or-later), https://github.com/nogueiraaaabb/aura, branch `aura-engine`. It includes:
+
+- AURA's software ray tracing walks (`LARP_SOFT_RT`, `LARP_SOFT_RT_MISS`, `LARP_SOFT_RT_VOXELS`), the voxel grid of the scene (`rtproxy`), the neutral primary gather stub (nogueiraaaabb/aura#55) and dynamic object detail distance (`LARP_DYN_LOD`).
+- The lighting stand-ins for cards without ray tracing (`ambient`, `mirror`, `draw/lighting`, `program_text`) from **Darner**, by TrustNo1 and contributors (https://git.gtahub.st/TrustNo1/Darner), adapted by AURA.
+- The stall-break crash fix from Darner (`ab62c47`), by way of AURA.
+- The world LOD scale global found by **ToLIManl** / **VIctory-Hydra**.
+
+Fireball keeps each piece behind its own switch, so starts without low-end mode run as before.
+
 ## Frame Warp
 
 - The online axis calibrator and trust gate are ported from `chasmlol/reflex2-framewarp-reshade`.

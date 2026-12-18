@@ -320,6 +320,8 @@ export default {
   "Connection failed.": "Не удалось подключиться.",
   "Network request failed.": "Ошибка сетевого запроса.",
   "GPU crash details": "Подробности сбоев видеокарты",
+  "Low-end mode": "Low-end mode",
+  "For cards without RTX (GTX 16 series and older, RX 5000 and older). Turns ray tracing off and lowers detail distance when frames drop. Auto turns it on for those cards.": "For cards without RTX (GTX 16 series and older, RX 5000 and older). Turns ray tracing off and lowers detail distance when frames drop. Auto turns it on for those cards.",
   "Save extra details in launcher.log after a GPU crash. May reduce performance.": "Сохраняет сведения о сбое видеокарты в launcher.log. Может снизить производительность.",
   "This build needs an x86-64-v3 CPU. Unavailable features: {0}.": "Для этой версии нужен процессор x86-64-v3. Недоступные функции: {0}.",
   "Another launcher operation is in progress": "В лаунчере уже выполняется другая операция",

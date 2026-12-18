@@ -322,6 +322,8 @@ export default {
   "Connection failed.": "تعذّر الاتصال.",
   "Network request failed.": "فشل طلب الشبكة.",
   "GPU crash details": "تفاصيل تعطل بطاقة الرسومات",
+  "Low-end mode": "Low-end mode",
+  "For cards without RTX (GTX 16 series and older, RX 5000 and older). Turns ray tracing off and lowers detail distance when frames drop. Auto turns it on for those cards.": "For cards without RTX (GTX 16 series and older, RX 5000 and older). Turns ray tracing off and lowers detail distance when frames drop. Auto turns it on for those cards.",
   "Save extra details in launcher.log after a GPU crash. May reduce performance.": "يحفظ تفاصيل إضافية في launcher.log عند تعطل بطاقة الرسومات. قد يقلل الأداء.",
   "This build needs an x86-64-v3 CPU. Unavailable features: {0}.": "يتطلب هذا الإصدار معالجًا يدعم x86-64-v3. الميزات غير المتاحة: {0}.",
   "The cache folder does not exist yet. Prepare shaders first.": "مجلد ذاكرة التخزين المؤقت غير موجود بعد. حضّر المظللات أولًا.",

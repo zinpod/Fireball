@@ -322,6 +322,8 @@ export default {
   "Connection failed.": "Bağlantı kurulamadı.",
   "Network request failed.": "Ağ isteği başarısız oldu.",
   "GPU crash details": "GPU çökme ayrıntıları",
+  "Low-end mode": "Low-end mode",
+  "For cards without RTX (GTX 16 series and older, RX 5000 and older). Turns ray tracing off and lowers detail distance when frames drop. Auto turns it on for those cards.": "For cards without RTX (GTX 16 series and older, RX 5000 and older). Turns ray tracing off and lowers detail distance when frames drop. Auto turns it on for those cards.",
   "Save extra details in launcher.log after a GPU crash. May reduce performance.": "GPU çökerse launcher.log dosyasına ek bilgi kaydeder. Performansı düşürebilir.",
   "This build needs an x86-64-v3 CPU. Unavailable features: {0}.": "Bu sürüm için x86-64-v3 işlemci gerekir. Kullanılamayan özellikler: {0}.",
   "The cache folder does not exist yet. Prepare shaders first.": "Önbellek klasörü henüz yok. Önce gölgelendiricileri hazırlayın.",

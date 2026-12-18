@@ -321,6 +321,8 @@ export default {
   "Connection failed.": "Échec de la connexion.",
   "Network request failed.": "Échec de la requête réseau.",
   "GPU crash details": "Détails des plantages du GPU",
+  "Low-end mode": "Low-end mode",
+  "For cards without RTX (GTX 16 series and older, RX 5000 and older). Turns ray tracing off and lowers detail distance when frames drop. Auto turns it on for those cards.": "For cards without RTX (GTX 16 series and older, RX 5000 and older). Turns ray tracing off and lowers detail distance when frames drop. Auto turns it on for those cards.",
   "Save extra details in launcher.log after a GPU crash. May reduce performance.": "Enregistre plus de détails dans launcher.log en cas de plantage du GPU. Peut réduire les performances.",
   "This build needs an x86-64-v3 CPU. Unavailable features: {0}.": "Cette version nécessite un processeur x86-64-v3. Fonctions indisponibles : {0}.",
   "Missing shader-replace folder next to fireball.exe. Extract the full Fireball-win64.zip archive (including shader-replace) into one folder.": "Le dossier shader-replace est introuvable à côté de fireball.exe. Extrayez toute l’archive Fireball-win64.zip, y compris shader-replace, dans un seul dossier.",

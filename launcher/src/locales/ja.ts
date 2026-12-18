@@ -321,6 +321,8 @@ export default {
   "Connection failed.": "接続に失敗しました。",
   "Network request failed.": "ネットワーク要求に失敗しました。",
   "GPU crash details": "GPU クラッシュの詳細",
+  "Low-end mode": "Low-end mode",
+  "For cards without RTX (GTX 16 series and older, RX 5000 and older). Turns ray tracing off and lowers detail distance when frames drop. Auto turns it on for those cards.": "For cards without RTX (GTX 16 series and older, RX 5000 and older). Turns ray tracing off and lowers detail distance when frames drop. Auto turns it on for those cards.",
   "Save extra details in launcher.log after a GPU crash. May reduce performance.": "GPU のクラッシュ後に、詳しい情報を launcher.log に保存します。パフォーマンスが低下する場合があります。",
   "This build needs an x86-64-v3 CPU. Unavailable features: {0}.": "このビルドには x86-64-v3 対応の CPU が必要です。利用できない機能: {0}。",
   "Missing shader-replace folder next to fireball.exe. Extract the full Fireball-win64.zip archive (including shader-replace) into one folder.": "fireball.exe と同じ場所に shader-replace フォルダーがありません。Fireball-win64.zip の内容全体 (shader-replace を含む) を 1 つのフォルダーに展開してください。",

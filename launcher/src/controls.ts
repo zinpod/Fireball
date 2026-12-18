@@ -237,6 +237,13 @@ export const launchFields: LaunchFieldMeta[] = [
     choices: [['full', 'Full'], ['balanced', 'Balanced'], ['fast', 'Fast']],
   },
   {
+    key: 'lowEnd',
+    label: 'Low-end mode',
+    description: 'For cards without RTX (GTX 16 series and older, RX 5000 and older). Turns ray tracing off and lowers detail distance when frames drop. Auto turns it on for those cards.',
+    control: 'select',
+    choices: [['auto', 'Auto'], ['on', 'On'], ['off', 'Off']],
+  },
+  {
     key: 'gpuCrashDiagnostics',
     label: 'GPU crash details',
     description: 'Save extra details in launcher.log after a GPU crash. May reduce performance.',
@@ -469,6 +476,7 @@ export const keybindGroups: KeybindGroupMeta[] = [
 /** Display settings, including the in-game overlay. */
 export const graphicsTabFields: string[] = [
   'console',
+  'lowEnd',
   'display_mode',
   'hdr',
   'hdr_peak_brightness',

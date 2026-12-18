@@ -322,6 +322,8 @@ export default {
   "Connection failed.": "Verbindung fehlgeschlagen.",
   "Network request failed.": "Netzwerkanfrage fehlgeschlagen.",
   "GPU crash details": "Details zu GPU-Abstürzen",
+  "Low-end mode": "Low-end mode",
+  "For cards without RTX (GTX 16 series and older, RX 5000 and older). Turns ray tracing off and lowers detail distance when frames drop. Auto turns it on for those cards.": "For cards without RTX (GTX 16 series and older, RX 5000 and older). Turns ray tracing off and lowers detail distance when frames drop. Auto turns it on for those cards.",
   "Save extra details in launcher.log after a GPU crash. May reduce performance.": "Speichert bei einem GPU-Absturz mehr Details in launcher.log. Kann die Leistung reduzieren.",
   "This build needs an x86-64-v3 CPU. Unavailable features: {0}.": "Diese Version benötigt eine x86-64-v3-CPU. Nicht verfügbare Funktionen: {0}.",
   "The cache folder does not exist yet. Prepare shaders first.": "Der Cache-Ordner existiert noch nicht. Bereite zuerst die Shader vor.",
