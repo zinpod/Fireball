@@ -2,7 +2,7 @@ import { copyDiagnostics, reportIssue, saveReport, type DiagnosticLogLine, type 
 import { backendText } from '../backend-text'
 import { defaultUpscalerMode, icons, launchFields } from '../controls'
 import { flashCopied, setNotice } from '../feedback'
-import { t } from '../i18n'
+import { brand, t } from '../i18n'
 import { el, isBulkSetupFix, settingValue, tx } from '../render'
 import { state, type NoticeAction } from '../state'
 import { type ProcessStatus } from '../types'
@@ -275,7 +275,8 @@ function refreshHomeLog(): void {
 }
 
 function appendLogs(batch: DiagnosticLogLine[], timestamp: string): void {
-  logBuffer.append(batch, timestamp)
+  // Older cores and some messages still name the project VODKA; show Fireball.
+  logBuffer.append(batch.map(line => line.text.includes('VODKA') ? { ...line, text: brand(line.text) } : line), timestamp)
   if (state.tab === 'Play' && homeFrame === undefined && typeof requestAnimationFrame === 'function') {
     homeFrame = requestAnimationFrame(() => {
       homeFrame = undefined

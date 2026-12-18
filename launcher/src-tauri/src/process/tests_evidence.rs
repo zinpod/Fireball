@@ -861,3 +861,15 @@ fn panics_are_not_reported_as_vram_problems() {
     assert!(text.contains("opt.rs:4211"));
     assert!(!text.contains("VRAM"));
 }
+
+#[test]
+fn startup_errors_are_read_from_fireball_and_older_cores() {
+    use super::evidence::{StartupError, d3d12_startup_error};
+    assert_eq!(d3d12_startup_error(INIT), Some(StartupError::D3d12(0x8000_4005)));
+    assert_eq!(d3d12_startup_error(BARRIERS), Some(StartupError::EnhancedBarriers));
+    let init = INIT.replace("VODKA", "Fireball");
+    assert_eq!(d3d12_startup_error(&init), Some(StartupError::D3d12(0x8000_4005)));
+    let barriers = BARRIERS.replace("VODKA", "Fireball");
+    assert_eq!(d3d12_startup_error(&barriers), Some(StartupError::EnhancedBarriers));
+    assert_eq!(d3d12_startup_error("Error: Someone could not initialize Direct3D 12 (0x80004005)."), None);
+}

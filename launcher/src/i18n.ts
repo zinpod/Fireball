@@ -83,7 +83,12 @@ export function getLanguage(): Locale {
  */
 export function brand(text: string): string {
   // A folder named VODKA inside a path (C:\Games\VODKA\...) is left as it is.
-  return text.replace(/(?<![\\/])\bVODKA\b(?![\\/])/g, 'Fireball')
+  return text
+    .replace(/(?<![\\/])\bVODKA\b(?![\\/])/g, 'Fireball')
+    // The System page now lives under Settings → Tools.
+    .replace(/\b(in|under) System\b/g, '$1 Settings → Tools')
+    .replace(/\bOpen System →/g, 'Open Settings → Tools →')
+    .replace(/^Open System$/, 'Open Tools')
 }
 
 /** The catalog text for a message, before the Fireball name is applied. */

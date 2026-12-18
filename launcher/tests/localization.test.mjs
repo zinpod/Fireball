@@ -792,7 +792,7 @@ test('GPU removal preserves the verified reason and reserves memory advice for V
   }
   assert.equal(notice(prefix + hung + '.', 'shaders').text, 'GPU failure (0x887A0005)')
   assert.equal(notice('Out of VRAM').actions[0].action, 'setup-apply-all')
-  assert.match(notice('Out of VRAM').text, /PC recommendations in System/)
+  assert.match(notice('Out of VRAM').text, /PC recommendations in Settings → Tools/)
   assert.equal(notice('Out of VRAM').actions[1].label, 'Open System')
   assert.equal(notice('Windows ran out of virtual memory / pagefile').actions[0].label, 'Open System')
   state.setupChecks = []
