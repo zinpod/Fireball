@@ -153,7 +153,7 @@ pub use shader::{
     USER_DATA_SPACE, USER_GROUP_BASE, USER_MEMORY_BASE, USER_PROMOTED_SRV_SHIFTS,
     USER_QUAD_MASK, USER_ZERO, USER_VIEW_ADDRESS, USER_VIEW_BIAS, VIEW_INTEGER, VIEW_SIGNED,
     VIEW_STRIDE_BITS, heap_view_slot, set_view_heap_limit, set_view_title_limit,
-    view_heap_limit, view_title_limit,
+    view_heap_limit, view_title_limit, SLOT_VOXELS, VOXEL_CELL, VOXEL_HEADER, VOXELS_X, VOXELS_Y, VOXELS_Z,
 };
 pub use shader::{LOOP_REPORT_ENTRIES, loop_report_read, loop_report_slot};
 pub use meshexact::{MeshExact, mesh_exact, mesh_exact_setting, summary as mesh_exact_summary};

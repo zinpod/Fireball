@@ -42,6 +42,11 @@ pub mod heapfeed;
 mod passes;
 pub mod pager;
 pub mod pieces;
+// Fireball low-end mode, from AURA (nogueiraaaabb/aura) and Darner, GPL-3.0.
+mod ambient;
+mod mirror;
+mod program_text;
+mod rtproxy;
 /// Streamed mip levels on the card, under handles (in the title's memory's place).
 pub mod mips;
 mod detile_gpu;

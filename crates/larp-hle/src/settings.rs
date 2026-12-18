@@ -26,6 +26,7 @@
 //! at the launch by its environment variable and is in neither the file nor
 //! the menu (`larp_game::settings::Setting::at_launch`).
 
+pub mod dyn_lod;
 mod file;
 mod menu;
 
@@ -1247,6 +1248,7 @@ pub unsafe fn updating(manager: usize) {
 pub unsafe fn asking(manager: usize) {
     #[cfg(feature = "diagnostics")]
     count::asked();
+    dyn_lod::frame();
     if HDR_STEP.load(Ordering::Acquire) != STEP_DONE {
         // SAFETY: the caller's.
         unsafe { hdr_step(manager) };

@@ -120,6 +120,48 @@ pub fn sources() -> &'static [&'static str] {
     ]
 }
 
+/// Fireball low-end mode, from AURA (nogueiraaaabb/aura, GPL-3.0-or-later): `LARP_SOFT_RT=1`
+/// (cards below DXR tier 1.1, e.g. GTX 16): the title's walks are kept as translated, and
+/// replacements that trace host structures are not used. Off unless set. Read once.
+pub fn soft_rt() -> bool {
+    static SOFT: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *SOFT.get_or_init(|| {
+        std::env::var("LARP_SOFT_RT").is_ok_and(|v| {
+            let v = v.trim();
+            !v.is_empty() && v != "0" && !v.eq_ignore_ascii_case("off") && !v.eq_ignore_ascii_case("false")
+        })
+    })
+}
+
+/// Low-end mode (AURA): `LARP_SOFT_RT_MISS=1`: every node test of a walk answers a miss, so
+/// every ray of the title's walks leaves the scene unblocked, instead of walking structure
+/// memory nothing built (white specks, light through walls). Off unless set. Read once.
+pub fn soft_rt_miss() -> bool {
+    static MISS: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *MISS.get_or_init(|| {
+        std::env::var("LARP_SOFT_RT_MISS")
+            .is_ok_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "on" | "true" | "yes"))
+    })
+}
+
+/// Fireball low-end mode: on when either AURA switch is set. Everything ported from AURA that
+/// changes what runs is behind this (or a switch of its own), so without it the layer runs as
+/// it did.
+pub fn lowend() -> bool {
+    soft_rt() || soft_rt_miss()
+}
+
+/// Low-end mode (AURA): `LARP_SOFT_RT_VOXELS=1` (with [`soft_rt_miss`]): the title's shadow
+/// programs' walks march the host's voxel grid of the scene (`emit::SLOT_VOXELS`) instead of a
+/// miss. Off unless set. Read once.
+pub fn soft_rt_voxels() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| {
+        std::env::var("LARP_SOFT_RT_VOXELS")
+            .is_ok_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "on" | "true" | "yes"))
+    })
+}
+
 /// The switches the translation of a shader reads (`LARP_...`): part of
 /// what a kept translation was made with. The screen effect options
 /// (`LARP_DEPTH_OF_FIELD`, `LARP_VIGNETTE`, `LARP_DARK_EDGES` and their `F10`

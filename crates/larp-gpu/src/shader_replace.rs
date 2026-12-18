@@ -438,10 +438,35 @@ fn files() -> &'static Replacements {
 /// A deterministic digest of every active shader replacement (bytes, `.views`,
 /// and `.interface`), for the pipeline warm manifest (`pipeline::manifest`).
 pub(crate) fn identity() -> [u8; 32] {
-    match FOLDER.get() {
+    let id = match FOLDER.get() {
         Some(Ok(files)) => files.identity(crate::host::shadow_od()),
         _ => *blake3::hash(b"no shader replacements").as_bytes(),
+    };
+    // Low-end mode keys its own pipelines; without it the identity is as it was.
+    if larp_shader::soft_rt() || primary_gather_neutral_enabled() {
+        let mut hash = blake3::Hasher::new();
+        hash.update(&id);
+        hash.update(b"fireball low-end");
+        hash.update(&[u8::from(larp_shader::soft_rt()), u8::from(primary_gather_neutral_enabled())]);
+        return *hash.finalize().as_bytes();
     }
+    id
+}
+
+/// Low-end mode (AURA, nogueiraaaabb/aura#55): `Primary_GatherVBuffer_WithFar`, replaced by a
+/// neutral stub under `LARP_SOFT_RT_PRIMARY_GATHER_NEUTRAL=1`.
+pub const PRIMARY_GATHER_HASH: &str = "3592426e3e9142d8";
+
+#[cfg(windows)]
+const PRIMARY_GATHER_NEUTRAL_DXIL: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/primary_gather_neutral.dxil"));
+
+/// Whether the neutral primary gather stub is asked for (low-end mode only).
+pub fn primary_gather_neutral_enabled() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| {
+        std::env::var("LARP_SOFT_RT_PRIMARY_GATHER_NEUTRAL")
+            .is_ok_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "on" | "true"))
+    })
 }
 
 impl Replacements {
@@ -808,6 +833,37 @@ fn read(dir: &Path, bundled: bool) -> Result<Replacements, String> {
         );
         false
     });
+    // Low-end mode (AURA): replacements that trace host structures are not used, and the
+    // neutral primary gather stub stands in where asked.
+    if larp_shader::soft_rt() {
+        let before = files.len();
+        files.retain(|_, f| f.views.is_empty() && !f.heap);
+        tracing::info!(
+            skipped = before - files.len(),
+            "low-end mode: replacements that trace host structures are not used (the translation's walks run)"
+        );
+    }
+    #[cfg(windows)]
+    if primary_gather_neutral_enabled() {
+        let hash = ReplacementHash::parse(PRIMARY_GATHER_HASH).expect("valid PRIMARY_GATHER_HASH");
+        match load_bytes(
+            PathBuf::from("<embedded:primary_gather_neutral.dxil>"),
+            PRIMARY_GATHER_NEUTRAL_DXIL.to_vec(),
+            false,
+            hash,
+            "compute",
+            ShaderKind::Compute,
+        ) {
+            Ok((key, file)) => {
+                files.insert(key, file);
+                tracing::info!(hash = PRIMARY_GATHER_HASH, "low-end mode: the neutral primary gather stub replaces Primary_GatherVBuffer_WithFar");
+            }
+            Err(why) => {
+                refused += 1;
+                tracing::error!(hash = PRIMARY_GATHER_HASH, "low-end mode: the neutral primary gather stub did not load: {why}");
+            }
+        }
+    }
     REFUSED.fetch_add(refused, Relaxed);
     tracing::info!(
         folder = %dir.display(),
@@ -1161,7 +1217,18 @@ fn load_file(path: &Path, bundled: bool) -> Result<(ReplacementKey, File), Strin
             "not named <16 lower-case hex digits>.<vertex|pixel|compute|mesh>.dxil (or .views, a declaration)".to_owned()
         );
     };
-    let mut bytes = std::fs::read(path).map_err(|e| format!("unreadable: {e}"))?;
+    let bytes = std::fs::read(path).map_err(|e| format!("unreadable: {e}"))?;
+    load_bytes(path.to_owned(), bytes, bundled, hash, stage, kind)
+}
+
+fn load_bytes(
+    path: PathBuf,
+    mut bytes: Vec<u8>,
+    bundled: bool,
+    hash: ReplacementHash,
+    stage: &'static str,
+    kind: ShaderKind,
+) -> Result<(ReplacementKey, File), String> {
     let c = Container::parse(&bytes).map_err(|e| format!("its container does not parse ({e})"))?;
     if c.size != bytes.len() {
         return Err(format!("{} bytes, its container {}", bytes.len(), c.size));
@@ -1184,7 +1251,7 @@ fn load_file(path: &Path, bundled: bool) -> Result<(ReplacementKey, File), Strin
         bytes[4..20].copy_from_slice(&digest);
     }
     let file = File {
-        path: path.to_owned(),
+        path,
         bytes,
         digest_set,
         bindings,

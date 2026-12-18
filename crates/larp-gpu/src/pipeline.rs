@@ -68,6 +68,9 @@ pub(crate) struct Shader {
     pub(crate) hash: String,
     /// Builds or consumes data in the title's culling chain.
     cull: bool,
+    /// Its parts in the stand-ins for traced light (`crate::ambient`, `crate::mirror`; from
+    /// Darner via AURA). None outside low-end mode.
+    pub(crate) lighting: crate::ambient::Parts,
     container: Vec<u8>,
     /// Cached [`Shader::is_builder_spilled`] result (#1700).
     builder_spilled: OnceLock<bool>,
@@ -180,6 +183,7 @@ fn shared_shader(stage: &'static str, full: blake3::Hash, bytes: Cow<'_, [u8]>) 
             let shader = Arc::new(Shader {
                 stage,
                 hash: full.to_hex()[..16].to_owned(),
+                lighting: if larp_shader::lowend() { crate::ambient::Parts::of(stage, &bytes) } else { Default::default() },
                 cull: crate::cullfirst::on() && crate::cullfirst::of_container(stage, &bytes),
                 container: bytes.into_owned(),
                 builder_spilled: OnceLock::new(),
@@ -683,6 +687,7 @@ pub(crate) fn quad_mask_stage(first: &Shader) -> Option<Arc<Shader>> {
         hash: format!("{}-quad-mask", first.hash),
         cull: false,
         container: Vec::new(),
+        lighting: Default::default(),
         builder_spilled: OnceLock::new(),
         translated,
         compile_started: Default::default(),
@@ -853,6 +858,10 @@ fn native_half(host: larp_shader::emit::HostShader, programs: Vec<larp_shader::N
 /// one is dropped (`draw.rs`).
 /// Whether `shaders` are a pipeline of the structure builder.
 fn of_builder(shaders: &[Arc<Shader>]) -> bool {
+    // Low-end mode (AURA): in software ray tracing the builder's programs run as translated.
+    if larp_shader::soft_rt() {
+        return false;
+    }
     let [shader] = shaders else { return false };
     shader.is_builder_spilled()
 }
@@ -1036,6 +1045,26 @@ fn skipped_shader(shaders: &[Arc<Shader>]) -> Option<&str> {
         .iter()
         .find(|shader| hashes.contains(&shader.hash))
         .map(|shader| shader.hash.as_str())
+}
+
+/// Low-end mode (AURA): says once that the neutral primary gather stub ran in the scene.
+pub(crate) fn note_primary_gather_neutral_dispatch(p: &host::HostPipeline, kind: &'static str) {
+    if !crate::shader_replace::primary_gather_neutral_enabled() {
+        return;
+    }
+    static LOGGED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    let Some(stage) = p.stages.first() else { return };
+    if stage.shader.hash != crate::shader_replace::PRIMARY_GATHER_HASH
+        || LOGGED.swap(true, std::sync::atomic::Ordering::Relaxed)
+    {
+        return;
+    }
+    tracing::warn!(
+        hash = crate::shader_replace::PRIMARY_GATHER_HASH,
+        kind,
+        replaced = stage.translated().replaced,
+        "low-end mode: neutral Primary_GatherVBuffer_WithFar stub dispatched in scene"
+    );
 }
 
 pub(crate) fn is_skipped(this: This) -> bool {
@@ -1642,7 +1671,7 @@ mod shed_tests {
         let _ = translated.set(normal);
         let quad_lock = OnceLock::new();
         let _ = quad_lock.set(quad);
-        Shader { stage, hash: "0123456789abcdef".to_owned(), cull: false, container: container.to_vec(), builder_spilled: OnceLock::new(), translated, compile_started: Default::default(), unreplaced: OnceLock::new(), quad: quad_lock }
+        Shader { stage, hash: "0123456789abcdef".to_owned(), cull: false, container: container.to_vec(), lighting: Default::default(), builder_spilled: OnceLock::new(), translated, compile_started: Default::default(), unreplaced: OnceLock::new(), quad: quad_lock }
     }
     fn rebalance(t: &Translated) {
         if let Some(bytes) = t.dxil.lock().unwrap().take() {

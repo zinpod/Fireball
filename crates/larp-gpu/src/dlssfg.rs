@@ -738,6 +738,12 @@ fn guide_transitions(
 /// `title_list`: the frame's depth and motion vectors are copied where the
 /// dispatch stands, and its camera is read.
 pub(crate) fn dispatched(list: &HostList, title_list: This, d: &Dispatched) {
+    // Low-end mode (AURA): the voxel grid is placed about the camera (`crate::rtproxy`).
+    if crate::rt::proxy_wanted()
+        && let Some(camera) = CAMERA_SOURCE.get().and_then(|read| read())
+    {
+        crate::rtproxy::note_camera(camera.matrix);
+    }
     let Some(epoch) = capture_epoch() else { return };
     let _zone = larp_tracy::zone!("frame generation: copy the frame's inputs");
     let (Some(depth), Some(vectors)) = (crate::resource::host_copy(d.depth), crate::resource::host_copy(d.vectors)) else {

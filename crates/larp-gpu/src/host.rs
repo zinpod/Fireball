@@ -17732,6 +17732,7 @@ impl Meter {
                 making = crate::pipeline::making(),
             );
             crate::cardzones::report();
+            crate::rt::proxy_report(); // low-end mode only: the ray tracing proxies' counts
             if let Some(report) = ON_EVERY_REPORT.get() {
                 report();
             }

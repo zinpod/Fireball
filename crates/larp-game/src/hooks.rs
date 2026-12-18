@@ -1296,6 +1296,17 @@ pub struct Hooks {
     /// The aim and speed vignette's two blocks (`apps/larp` `hooks.rs` `aim_vignette`).
     pub aim_vignette: Option<AimVignette>,
     pub population: Option<Population>,
+    /// The world LOD scale's global (Fireball low-end mode, from AURA): dynamic detail
+    /// distance holds it (`larp_hle::settings::dyn_lod`).
+    pub lod_scale: Option<LodScale>,
+}
+
+/// The title's world LOD scale, a f32 at +0xa15e200 that its per-frame consumer divides by.
+/// The place is ToLIManl/VIctory-Hydra's (via AURA).
+#[derive(Debug, Clone, Copy)]
+pub struct LodScale {
+    /// Offset in the image of the world LOD scale (a f32).
+    pub scale: usize,
 }
 
 const HOOKS: &[Hooks] = &[Hooks {
@@ -2206,6 +2217,8 @@ const HOOKS: &[Hooks] = &[Hooks {
             rip_relative: &[4],
         },
     }),
+    // The world LOD scale (Fireball low-end mode, from AURA).
+    lod_scale: Some(LodScale { scale: 0x0A15_E200 }),
 }];
 
 /// The title's first-person view, which no control of its reaches

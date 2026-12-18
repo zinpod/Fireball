@@ -661,6 +661,32 @@ const EXCHANGED_ADDS: &[u64] = include!("by_hash/exchanged_adds.rs");
 /// start but not its end. What the program reads past its view: with the entries.
 const BOUNDED_SCALAR_READS: &[u64] = include!("by_hash/bounded_scalar_reads.rs");
 
+/// AURA (low-end mode): under `LARP_SOFT_RT_MISS` every walk answers a miss, so a ray that only
+/// asks whether the sun reaches a point says yes everywhere, indoors too. For the irradiance
+/// cache's sun visibility (`IrradianceCache_ShadowTrace_WithFar`) that lit every room by the sun
+/// in daytime. Its walks answer a hit instead. `LARP_SOFT_RT_SUN_GI=1` gives the old answer.
+const OCCLUDED_WALKS: &[u64] = &[0xf607_780a_a8e5_02d0];
+
+fn occluded_walks_of(h: u64) -> bool {
+    static OLD: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    let old = *OLD.get_or_init(|| {
+        std::env::var("LARP_SOFT_RT_SUN_GI").is_ok_and(|v| matches!(v.trim(), "1" | "on" | "true"))
+    });
+    !old && crate::soft_rt_miss() && OCCLUDED_WALKS.contains(&h)
+}
+
+/// AURA (low-end mode): under `LARP_SOFT_RT_VOXELS` (with `LARP_SOFT_RT_MISS`) the walks of these
+/// programs march the host's voxel grid of the scene (`intersect.rs` `voxel_march`). They only
+/// ask whether something is in the way.
+const VOXEL_WALKS: &[u64] = &[
+    0xf607_780a_a8e5_02d0, // CS_IrradianceCache_ShadowTrace_WithFar
+    0xa1b2_0bc4_7e3c_9597, // CS_RTDistantShadowTrace32_Tiled
+    0x1782_9ac7_1aab_4e8d, // CS_RTDistantShadowTraceTemporalUpsample4X32_Tiled
+    0xe8c9_6235_8d86_2e3f, // CS_RTDistantShadowTraceLeakPlug32_Tiled
+    0xafee_a48b_bb99_13ad, // CS_RTDistantShadowTraceLeakPlugTemporalUpsample4X32_Tiled
+    0x32ed_072b_9f84_5048, // CS_LaserLightShadowRaytracing
+];
+
 /// The lowering details switched on for one program. The default switches nothing on.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(super) struct Lowering {
@@ -684,6 +710,10 @@ pub(super) struct Lowering {
     pub bounded_scalar_reads: bool,
     /// Table view containing a scalar unsigned UAV: user-data index and table dword.
     pub uint_buffer: Option<(u8, u32)>,
+    /// [`OCCLUDED_WALKS`] (AURA, low-end mode only).
+    pub occluded_walks: bool,
+    /// [`VOXEL_WALKS`] (AURA, low-end mode only).
+    pub voxel_walks: bool,
 }
 
 /// The lowering details of the program in `c`.
@@ -703,6 +733,8 @@ fn lowering_of(h: u64) -> Lowering {
         exchanged_adds: EXCHANGED_ADDS.contains(&h),
         bounded_scalar_reads: BOUNDED_SCALAR_READS.contains(&h),
         uint_buffer: classifier_flags(h, classifier_uint()),
+        occluded_walks: occluded_walks_of(h),
+        voxel_walks: crate::soft_rt_miss() && crate::soft_rt_voxels() && VOXEL_WALKS.contains(&h),
     }
 }
 
@@ -757,6 +789,8 @@ thread_local! {
             exchanged_adds: false,
             bounded_scalar_reads: false,
             uint_buffer: None,
+            occluded_walks: false,
+            voxel_walks: false,
         }) };
 }
 
@@ -949,7 +983,7 @@ pub fn rules_for(container: &[u8]) -> [u8; 32] {
     if l != Lowering::default() {
         let Lowering {
             alike, halves, batch, counted, chosen_samplers, own_barriers, ordered_views, exchanged_adds,
-            bounded_scalar_reads, uint_buffer,
+            bounded_scalar_reads, uint_buffer, occluded_walks, voxel_walks,
         } = l;
         f.u64(4);
         for on in [alike, halves, batch, counted, chosen_samplers] {
@@ -973,6 +1007,13 @@ pub fn rules_for(container: &[u8]) -> [u8; 32] {
         // as it was.
         if bounded_scalar_reads {
             f.u64(9);
+        }
+        // AURA (low-end mode): only when on, as above.
+        if occluded_walks {
+            f.u64(13);
+        }
+        if voxel_walks {
+            f.u64(14);
         }
         any = true;
     }

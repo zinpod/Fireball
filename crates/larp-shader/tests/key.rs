@@ -474,6 +474,7 @@ const GLOBALS: &[(&str, &str, &str, Class)] = &[
         EnvCache("LARP_BINDLESS_WIDE"),
     ),
     ("emit/by_hash.rs", "sun_tile_pack", "ON", EnvCache("LARP_SUN_TILE_PACK")),
+    ("emit/by_hash.rs", "occluded_walks_of", "OLD", EnvCache("LARP_SOFT_RT_SUN_GI")),
     (
         "emit/by_hash.rs",
         "water_taps_enabled",
@@ -646,6 +647,9 @@ const GLOBALS: &[(&str, &str, &str, Class)] = &[
     ("ir.rs", "tls", "LOOPS_OPEN", ThreadScope),
     ("ir.rs", "tls", "GONE", ThreadScope),
     ("lib.rs", "paired_shadows", "ENABLED", EnvCache("LARP_PAIRED_SHADOWS")),
+    ("lib.rs", "soft_rt", "SOFT", EnvCache("LARP_SOFT_RT")),
+    ("lib.rs", "soft_rt_miss", "MISS", EnvCache("LARP_SOFT_RT_MISS")),
+    ("lib.rs", "soft_rt_voxels", "ON", EnvCache("LARP_SOFT_RT_VOXELS")),
     ("structure.rs", "tls", "LIVE_QUADS", ThreadScope),
 ];
 

@@ -4426,6 +4426,7 @@ mod tests {
             hash: hash.to_owned(),
             cull: false,
             container: Vec::new(),
+            lighting: Default::default(),
             builder_spilled: OnceLock::new(),
             compile_started: Default::default(),
             translated: OnceLock::new(),

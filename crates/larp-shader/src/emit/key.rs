@@ -32,6 +32,11 @@ pub fn manifest() -> Option<&'static Manifest> {
 }
 
 pub const LATER_SWITCHES: &[&str] = &[
+    // Fireball low-end mode (AURA): keyed only when set, so the key stays as it was without it.
+    "LARP_SOFT_RT",
+    "LARP_SOFT_RT_MISS",
+    "LARP_SOFT_RT_VOXELS",
+    "LARP_SOFT_RT_SUN_GI",
     "LARP_HOST_FLOAT",
     "LARP_AMD_FAST_FP",
     "LARP_KILLS_GO_ON",

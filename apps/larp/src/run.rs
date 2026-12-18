@@ -331,6 +331,12 @@ pub fn run(
     crate::hooks::view_pool_free(&hash, image.base());
     crate::hooks::stream_band_choice(&hash, image.base());
     crate::hooks::settings(&hash, image.base());
+    // Low-end mode: dynamic detail distance (does nothing unless LARP_DYN_LOD is set).
+    if std::env::var_os("LARP_DYN_LOD").is_some()
+        && let Some(r) = larp_game::hooks::hooks(&hash).and_then(|h| h.lod_scale)
+    {
+        larp_hle::settings::dyn_lod::scale_at(image.base() + r.scale);
+    }
     crate::hooks::first_person(&hash, image.base());
     crate::hooks::turn_limit(&hash, image.base());
     crate::hooks::population(&hash, image.base());
