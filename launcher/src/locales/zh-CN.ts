@@ -323,6 +323,8 @@ export default {
   "Connection failed.": "连接失败。",
   "Network request failed.": "网络请求失败。",
   "GPU crash details": "GPU 崩溃详情",
+  "Performance details": "Performance details",
+  "Adds where each frame's time goes to launcher.log and the Save report, to find what slows the game. Small cost; leave off for normal play.": "Adds where each frame's time goes to launcher.log and the Save report, to find what slows the game. Small cost; leave off for normal play.",
   "Low-end mode": "Low-end mode",
   "For cards without RTX (GTX 16 series and older, RX 5000 and older). Turns ray tracing off and lowers detail distance when frames drop. Auto turns it on for those cards.": "For cards without RTX (GTX 16 series and older, RX 5000 and older). Turns ray tracing off and lowers detail distance when frames drop. Auto turns it on for those cards.",
   "Save extra details in launcher.log after a GPU crash. May reduce performance.": "GPU 崩溃时将更多信息保存到 launcher.log。可能会降低性能。",

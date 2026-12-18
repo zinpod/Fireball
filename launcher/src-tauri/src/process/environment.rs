@@ -420,6 +420,11 @@ pub(super) fn build(
     if launch.gpu_crash_diagnostics {
         child.env("LARP_D3D12_DRED", "1");
     }
+    // Fireball: performance details for reports: the card's time and where the title's
+    // frame waits, summed with each frame line. Set only when on, as above.
+    if launch.perf_details {
+        child.env("LARP_CARD_TIMES", "1");
+    }
     // Auto inherits both overrides, including a disabled HID reader. Native
     // wins over SDL in the runtime, so reset that preference when requesting
     // SDL. Auto mode still allows HID fallback if SDL cannot open the pad.

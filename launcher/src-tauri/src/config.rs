@@ -111,6 +111,8 @@ pub struct LaunchOptions {
     /// Low-end mode for cards without full ray tracing (GTX 16 and older, RX 5000 and older):
     /// `auto` (by the card's name), `on` or `off`. Machine-local.
     pub low_end: String,
+    /// Fireball: timing details for reports (`LARP_CARD_TIMES`). Machine-local.
+    pub perf_details: bool,
     #[serde(flatten, with = "ds_input")]
     pub ds_input: PlayStationInput,
     pub ds_triggers: bool,
@@ -137,6 +139,7 @@ impl LaunchOptions {
             auto_minimize: defaults.auto_minimize,
             gpu_crash_diagnostics: defaults.gpu_crash_diagnostics,
             low_end: defaults.low_end,
+            perf_details: defaults.perf_details,
             ..self.clone()
         }
     }
@@ -154,6 +157,7 @@ impl LaunchOptions {
             auto_minimize: local.auto_minimize,
             gpu_crash_diagnostics: local.gpu_crash_diagnostics,
             low_end: local.low_end.clone(),
+            perf_details: local.perf_details,
             ..self.clone()
         }
     }
@@ -190,6 +194,7 @@ impl Default for LaunchOptions {
             rain_fix: false,
             gpu_crash_diagnostics: false,
             low_end: "auto".into(),
+            perf_details: false,
             ds_input: PlayStationInput::Auto,
             ds_triggers: true,
             ds_trigger_strength: "strong".into(),

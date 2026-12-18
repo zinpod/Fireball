@@ -250,6 +250,12 @@ export const launchFields: LaunchFieldMeta[] = [
     control: 'toggle',
   },
   {
+    key: 'perfDetails',
+    label: 'Performance details',
+    description: 'Adds where each frame\'s time goes to launcher.log and the Save report, to find what slows the game. Small cost; leave off for normal play.',
+    control: 'toggle',
+  },
+  {
     key: 'lazyPipelines',
     label: 'Lazy Pipeline Compilation',
     description: 'Loads faster but new areas may stutter the first time.',
@@ -553,6 +559,7 @@ export const advancedEngineFields: string[] = [
   'prepareMode',
   'lazyPipelines',
   'gpuCrashDiagnostics',
+  'perfDetails',
   'subrenderWorkers',
   'mipBias',
   'streamBudget',

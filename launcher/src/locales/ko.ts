@@ -324,6 +324,8 @@ export default {
   "Connection failed.": "연결할 수 없습니다.",
   "Network request failed.": "네트워크 요청에 실패했습니다.",
   "GPU crash details": "GPU 오류 세부 정보",
+  "Performance details": "Performance details",
+  "Adds where each frame's time goes to launcher.log and the Save report, to find what slows the game. Small cost; leave off for normal play.": "Adds where each frame's time goes to launcher.log and the Save report, to find what slows the game. Small cost; leave off for normal play.",
   "Low-end mode": "Low-end mode",
   "For cards without RTX (GTX 16 series and older, RX 5000 and older). Turns ray tracing off and lowers detail distance when frames drop. Auto turns it on for those cards.": "For cards without RTX (GTX 16 series and older, RX 5000 and older). Turns ray tracing off and lowers detail distance when frames drop. Auto turns it on for those cards.",
   "Save extra details in launcher.log after a GPU crash. May reduce performance.": "GPU 오류 발생 시 launcher.log에 추가 정보를 기록합니다. 성능이 저하될 수 있습니다.",

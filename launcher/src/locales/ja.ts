@@ -321,6 +321,8 @@ export default {
   "Connection failed.": "接続に失敗しました。",
   "Network request failed.": "ネットワーク要求に失敗しました。",
   "GPU crash details": "GPU クラッシュの詳細",
+  "Performance details": "Performance details",
+  "Adds where each frame's time goes to launcher.log and the Save report, to find what slows the game. Small cost; leave off for normal play.": "Adds where each frame's time goes to launcher.log and the Save report, to find what slows the game. Small cost; leave off for normal play.",
   "Low-end mode": "Low-end mode",
   "For cards without RTX (GTX 16 series and older, RX 5000 and older). Turns ray tracing off and lowers detail distance when frames drop. Auto turns it on for those cards.": "For cards without RTX (GTX 16 series and older, RX 5000 and older). Turns ray tracing off and lowers detail distance when frames drop. Auto turns it on for those cards.",
   "Save extra details in launcher.log after a GPU crash. May reduce performance.": "GPU のクラッシュ後に、詳しい情報を launcher.log に保存します。パフォーマンスが低下する場合があります。",
