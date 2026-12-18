@@ -373,7 +373,10 @@ fn scan_with_interval(
     let mut hashing = Duration::ZERO;
     let mut seen = HashSet::new();
     let mut last = Instant::now();
-    for (i, entry) in super::input_files(paths, cache).enumerate() {
+    // Fireball: an unchanged file's containers come from its pack (`scanpack`).
+    let packs = cache.filter(|_| super::scanpack::enabled()).map(super::scanpack::dir);
+    let inputs = super::input_files(paths, cache).filter(|entry| !super::scanpack::is_pack(entry.path()));
+    for (i, entry) in inputs.enumerate() {
         let files = i + 1;
         let mut tick = |unique| {
             if last.elapsed() >= report_interval {
@@ -384,7 +387,7 @@ fn scan_with_interval(
         // Keep skipping unreadable files. A stopped worker queue, however,
         // must interrupt this file and propagate its original error.
         let mut submitted = Ok(());
-        let read = super::discovery::visit(entry.path(), |bytes| {
+        let mut consider = |bytes: std::borrow::Cow<'_, [u8]>| {
             let before = Instant::now();
             let hash = blake3::hash(&bytes);
             let fresh = seen.insert(hash);
@@ -399,9 +402,32 @@ fn scan_with_interval(
             }
             tick(unique);
             true
+        };
+        let stamp = packs.as_ref().and(super::scanpack::Stamp::of(entry.path()));
+        let pack = packs.as_deref().zip(stamp).map(|(dir, _)| super::scanpack::pack_path(dir, entry.path()));
+        if let (Some(pack), Some(stamp)) = (&pack, stamp)
+            && let Some(whole) = super::scanpack::replay(pack, stamp, |bytes| consider(bytes.into()))
+        {
+            submitted?;
+            debug_assert!(whole);
+            tick(seen.len());
+            continue;
+        }
+        // A pack damaged part way gave some containers already: `seen` keeps
+        // them from being sent twice.
+        let mut writer = pack.zip(stamp).and_then(|(pack, stamp)| super::scanpack::Writer::create(pack, stamp));
+        let read = super::discovery::visit(entry.path(), |bytes| {
+            if let Some(writer) = &mut writer {
+                writer.add(&bytes);
+            }
+            consider(bytes)
         });
         submitted?;
+        let kept = read.is_ok();
         check_read(entry.path(), read)?;
+        if kept && let Some(writer) = writer {
+            writer.finish();
+        }
         tick(seen.len());
     }
     Ok((seen.len(), hashing))
@@ -1145,6 +1171,41 @@ mod tests {
             (7, 5, vec![1, 2, 3, 4, 5]));
         #[cfg(windows)]
         assert_eq!(counts(std::slice::from_ref(&input), &input.join("PORTABLE/cache")), (2, 2, vec![1, 2]));
+        std::fs::remove_dir_all(root)
+    }
+
+    #[test]
+    fn an_unchanged_file_is_not_read_again() -> std::io::Result<()> {
+        let nonce = std::time::UNIX_EPOCH.elapsed().unwrap().as_nanos();
+        let root = std::env::temp_dir().join(format!("prep-pack-{}-{nonce}", std::process::id()));
+        let (input, cache) = (root.join("game"), root.join("cache"));
+        std::fs::create_dir_all(&input)?;
+        std::fs::create_dir_all(&cache)?;
+        let file = input.join("archive");
+        let mut data = dxbc_fixture(1).to_vec();
+        data.extend(dxbc_fixture(2));
+        std::fs::write(&file, &data)?;
+        let ids = |cache: Option<&Path>| {
+            let mut ids = Vec::new();
+            scan_with_interval(std::slice::from_ref(&input), cache, Duration::ZERO,
+                |data, _, _| { ids.push(data[4]); Ok(()) }, |_, _| {}).unwrap();
+            ids.sort_unstable();
+            ids
+        };
+        assert_eq!(ids(Some(&cache)), [1, 2]);
+        // Same size and time, other bytes: the pack answers, the file is not read.
+        let when = std::fs::metadata(&file)?.modified()?;
+        let mut other = dxbc_fixture(3).to_vec();
+        other.extend(dxbc_fixture(4));
+        assert_eq!(other.len(), data.len());
+        std::fs::write(&file, &other)?;
+        std::fs::File::options().write(true).open(&file)?.set_modified(when)?;
+        assert_eq!(ids(Some(&cache)), [1, 2]);
+        // Without the packs, or once the time moves, the file is read.
+        assert_eq!(ids(None), [3, 4]);
+        std::fs::File::options().write(true).open(&file)?.set_modified(when + Duration::from_secs(2))?;
+        assert_eq!(ids(Some(&cache)), [3, 4]);
+        assert_eq!(ids(Some(&cache)), [3, 4]);
         std::fs::remove_dir_all(root)
     }
 

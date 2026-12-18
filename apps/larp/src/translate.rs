@@ -930,6 +930,7 @@ fn worker_threads(
 }
 
 mod discovery;
+mod scanpack;
 mod journal;
 pub(crate) mod digests;
 mod prepare;
