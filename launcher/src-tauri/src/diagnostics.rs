@@ -205,6 +205,22 @@ pub(crate) async fn save_report(state: State<'_, Launcher>, config: Config) -> R
 const REPORT_LOG_BYTES: u64 = 4 * 1024 * 1024;
 const REPORT_CRASH_BYTES: u64 = 1024 * 1024;
 
+/// The valid 32-hex-digit pipeline keys of `path`, one a line, at most
+/// [`REPORT_KEYS_MAX`] of them; `None` without any.
+fn drawn_pipeline_keys(path: &std::path::Path) -> Option<String> {
+    let text = std::fs::read_to_string(path).ok()?;
+    let keys: Vec<&str> = text
+        .lines()
+        .map(str::trim)
+        .filter(|l| l.len() == 32 && l.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')))
+        .take(REPORT_KEYS_MAX)
+        .collect();
+    (!keys.is_empty()).then(|| keys.join("\n") + "\n")
+}
+
+const REPORT_KEYS_MAX: usize = 200_000;
+
+
 /// The end of a log file, whole lines only, each line redacted.
 fn redacted_tail(path: &Path, max: u64, scrub: &Redactor) -> Option<String> {
     use std::io::{Read, Seek, SeekFrom};
@@ -262,7 +278,8 @@ fn write_report(
         "Fireball problem report\n\n\
          diagnostics.txt: versions, PC summary, launch settings and recent log lines.\n\
          launcher.log: the launcher and game log.\n\
-         crashes.log / prep-crashes.log: crash records, when there are any.\n\n\
+         crashes.log / prep-crashes.log: crash records, when there are any.\n\
+         drawn-pipelines.txt: codes of the graphics pipelines your game used, to cut stutter for everyone.\n\n\
          Personal folders, user and computer names are replaced with placeholders such as <HOME>.\n\
          No game files or saves are included. Attach this ZIP to your bug report.\n"
             .to_owned(),
@@ -285,6 +302,13 @@ fn write_report(
             redacted_tail(&config.paths.cache_dir.join("prep-crashes.log"), REPORT_CRASH_BYTES, &scrub)
     {
         files.push(("prep-crashes.log", prep));
+    }
+    // Fireball: the keys of the pipelines this PC drew, to build the shipped
+    // seed that prepares them for every player. Keys only, nothing personal.
+    if !config.paths.cache_dir.as_os_str().is_empty()
+        && let Some(keys) = drawn_pipeline_keys(&config.paths.cache_dir.join("pipelines").join("drawn-pipelines.txt"))
+    {
+        files.push(("drawn-pipelines.txt", keys));
     }
 
     let dir = base.join("reports");

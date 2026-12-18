@@ -356,3 +356,14 @@ fn report_tail_keeps_whole_redacted_lines() {
     assert_eq!(redacted_tail(&log, 15, &scrub).unwrap(), "third line\n");
     assert!(redacted_tail(&dir.path().join("missing.log"), 1024, &scrub).is_none());
 }
+#[test]
+fn report_keeps_only_valid_pipeline_keys() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("drawn-pipelines.txt");
+    let a = "0123456789abcdef0123456789abcdef";
+    std::fs::write(&path, format!("{a}\r\nC:\\Users\\name\\secret\nABCDEF0123456789ABCDEF0123456789\n")).unwrap();
+    assert_eq!(drawn_pipeline_keys(&path).as_deref(), Some(format!("{a}\n").as_str()));
+    std::fs::write(&path, "nothing here\n").unwrap();
+    assert_eq!(drawn_pipeline_keys(&path), None);
+    assert_eq!(drawn_pipeline_keys(&dir.path().join("missing.txt")), None);
+}

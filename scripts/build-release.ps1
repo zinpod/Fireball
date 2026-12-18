@@ -392,6 +392,12 @@ $copies = [ordered]@{
     'licenses/D3D12MA-NOTICES.txt' = 'crates\larp-gpu\d3d12ma\NOTICES.txt'
     'licenses/VI-Ultrawide-CREDITS.txt' = 'crates\larp-ultrawide\CREDITS.txt'
 }
+# Fireball: the shipped list of commonly drawn pipelines (keys only), when one exists.
+$seedSource = Join-Path $repo 'shaders\pipeline-seed.txt'
+if (Test-Path -LiteralPath $seedSource -PathType Leaf) {
+    $rootFiles += 'pipeline-seed.txt'
+    $copies['pipeline-seed.txt'] = 'shaders\pipeline-seed.txt'
+}
 
 # A release folder where someone installed runtimes or copied personal data is in use.
 if (Test-Path -LiteralPath $release) {

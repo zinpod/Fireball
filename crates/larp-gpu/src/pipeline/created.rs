@@ -63,6 +63,8 @@ const QUADS_FILE: &str = "quad-pipelines.txt";
 /// The keys of the pipelines actually drawn in earlier runs, a line each, so
 /// the next launch preloads them into RAM during startup (`make::listed`).
 const DRAWN_FILE: &str = "drawn-pipelines.txt";
+/// Fireball's shipped list of commonly drawn pipelines ([`seed_keys`]).
+const SEED_FILE: &str = "pipeline-seed.txt";
 
 /// The stages a record names, by their number in it.
 const STAGES: [&str; 8] = ["vertex", "pixel", "domain", "hull", "geometry", "compute", "amplification", "mesh"];
@@ -807,10 +809,29 @@ pub(crate) fn quads() -> HashSet<String> {
     read_keys(&dir.join(QUADS_FILE))
 }
 
-/// The keys of the graphics pipelines actually drawn in earlier runs.
+/// The keys of the graphics pipelines actually drawn in earlier runs, with
+/// those of the shipped seed ([`seed_keys`]).
 pub(crate) fn drawn() -> HashSet<String> {
     let Some(dir) = super::blobs::dir() else { return HashSet::new() };
-    read_keys(&dir.join(DRAWN_FILE))
+    let mut keys = read_keys(&dir.join(DRAWN_FILE));
+    let seeded = seed_keys(std::env::current_exe().ok().as_deref().and_then(Path::parent));
+    if !seeded.is_empty() {
+        let before = keys.len();
+        keys.extend(seeded);
+        tracing::info!(own = before, with_seed = keys.len(), "pipelines: drawn keys from earlier runs and the shipped seed");
+    }
+    keys
+}
+
+/// Fireball: the keys other players' runs drew (`pipeline-seed.txt`, beside
+/// the core), so a first visit prepares those pipelines before they are
+/// needed instead of stalling on them. The file holds pipeline keys only.
+/// `LARP_PIPELINE_SEED=off` ignores it.
+fn seed_keys(core_dir: Option<&Path>) -> HashSet<String> {
+    if std::env::var("LARP_PIPELINE_SEED").is_ok_and(|v| matches!(v.trim(), "0" | "off" | "false")) {
+        return HashSet::new();
+    }
+    core_dir.map_or_else(HashSet::new, |dir| read_keys(&dir.join(SEED_FILE)))
 }
 
 type Shaders = Vec<(&'static str, String)>;
@@ -1195,6 +1216,19 @@ pub(crate) fn list() -> Vec<Listed> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_shipped_seed_adds_valid_keys_and_ignores_the_rest() {
+        let dir = std::env::temp_dir().join(format!("fireball-seed-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let a = "0123456789abcdef0123456789abcdef";
+        let b = "fedcba9876543210fedcba9876543210";
+        std::fs::write(dir.join(SEED_FILE), format!("{a}\r\nnot a key\n{b}")).unwrap();
+        assert_eq!(seed_keys(Some(&dir)), HashSet::from([a.to_owned(), b.to_owned()]));
+        assert!(seed_keys(Some(&dir.join("missing"))).is_empty());
+        assert!(seed_keys(None).is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn saving_indexes_the_same_complete_shaders_as_replay() {

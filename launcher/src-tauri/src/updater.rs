@@ -567,7 +567,7 @@ fn allowed_release_entry(raw: &str) -> Option<PathBuf> {
     match (first, second) {
         (
             "fireball.exe" | "larp.exe" | "fireball-launcher.exe" | "LICENSE" | "LICENSE-NOTICES.md" | "README.md"
-            | "CHANGELOG.md",
+            | "CHANGELOG.md" | "pipeline-seed.txt",
             None,
         ) => Some(clean),
         ("linux", Some(file))
