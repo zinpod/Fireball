@@ -382,14 +382,17 @@ impl Check {
 }
 
 /// Recommended console profile and texture detail for a card with
-/// `vram_gb` GB: Series S up to 10 GB, textures two levels down up to 6 GB
-/// (suggested, never forced: the Setup tab applies it on request).
-pub fn recommended_preset(vram_gb: f64) -> Option<(&'static str, &'static str)> {
+/// `vram_gb` GB in a PC with `ram_gb` GB (0 when unknown): Series S up to
+/// 10 GB of VRAM, textures two levels down up to 6 GB, and Fireball: Series
+/// S on a PC with less than 20 GB of RAM, where Series X leaves about 1.5 GB
+/// free on 16 GB in testing (suggested, never forced: the Setup tab applies
+/// it on request).
+pub fn recommended_preset(vram_gb: f64, ram_gb: f64) -> Option<(&'static str, &'static str)> {
     if vram_gb <= 0.0 {
         None
     } else if vram_gb < 7.0 {
         Some(("series-s", "2 levels down"))
-    } else if vram_gb < 11.0 {
+    } else if vram_gb < 11.0 || (ram_gb > 0.0 && ram_gb < 20.0) {
         Some(("series-s", "default"))
     } else {
         None
@@ -417,10 +420,16 @@ pub(crate) struct Facts {
 }
 
 pub(crate) fn check_preset(facts: &Facts, console: &str, texture: &str) -> Option<Check> {
-    let (want_console, want_texture) = recommended_preset(facts.vram_gb)?;
+    #[cfg(windows)]
+    let ram_gb = facts.ram_gb;
+    #[cfg(not(windows))]
+    let ram_gb = 0.0;
+    let (want_console, want_texture) = recommended_preset(facts.vram_gb, ram_gb)?;
     let title = "Settings for your VRAM";
     let ok = console == want_console && (want_texture == "default" || texture == want_texture);
-    let wanted = if want_texture == "default" {
+    let wanted = if want_texture == "default" && facts.vram_gb >= 11.0 {
+        format!("Series S, which leaves more of your {ram_gb:.0} GB of RAM free")
+    } else if want_texture == "default" {
         "Series S".to_owned()
     } else {
         "Series S and Texture Detail −2 levels (fixes textures staying black or blurry on 6 GB cards)".to_owned()
@@ -1127,11 +1136,15 @@ mod shared_tests {
 
     #[test]
     fn presets_follow_vram() {
-        assert_eq!(recommended_preset(5.9), Some(("series-s", "2 levels down")));
-        assert_eq!(recommended_preset(8.0), Some(("series-s", "default")));
-        assert_eq!(recommended_preset(10.0), Some(("series-s", "default")));
-        assert_eq!(recommended_preset(12.0), None);
-        assert_eq!(recommended_preset(0.0), None);
+        assert_eq!(recommended_preset(5.9, 32.0), Some(("series-s", "2 levels down")));
+        assert_eq!(recommended_preset(8.0, 32.0), Some(("series-s", "default")));
+        assert_eq!(recommended_preset(10.0, 32.0), Some(("series-s", "default")));
+        assert_eq!(recommended_preset(12.0, 32.0), None);
+        assert_eq!(recommended_preset(12.0, 0.0), None);
+        assert_eq!(recommended_preset(0.0, 16.0), None);
+        // Fireball: a 12 GB card in a 16 GB PC (the target spec) runs short of RAM on Series X.
+        assert_eq!(recommended_preset(12.0, 15.8), Some(("series-s", "default")));
+        assert_eq!(recommended_preset(16.0, 15.8), Some(("series-s", "default")));
     }
 
     #[test]

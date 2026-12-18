@@ -380,7 +380,8 @@ async function applySetupFix(id: string): Promise<boolean> {
   if (state.tab === 'System') views.renderPane()
   try {
     if (id === 'preset') {
-      const preset = recommendedPreset()
+      // The check also recommends Series S for a PC short of RAM, which this side cannot see.
+      const preset = recommendedPreset() ?? { console: 'series-s', texture: 'default' }
       if (preset) {
         if (state.config.launch.console !== preset.console) {
           state.config.launch.console = preset.console
