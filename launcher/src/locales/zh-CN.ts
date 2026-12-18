@@ -1618,5 +1618,7 @@ export default {
   "{0} {1} + {0} FG 2×": "{0} {1}模式 + {0} 2× 帧生成",
   "{0} · {1} video memory": "{0} · {1} 显存",
   "License": "许可证",
-  "View license": "查看许可证"
+  "View license": "查看许可证",
+  "Save report": "保存报告",
+  "Report saved as {0}. Attach it to your bug report.": "报告已保存为 {0}。请将其附加到问题报告中。"
 } satisfies Record<string, string>

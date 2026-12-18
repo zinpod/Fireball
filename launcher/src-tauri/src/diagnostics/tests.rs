@@ -337,3 +337,22 @@ fn source_tails_are_bounded_independent_and_chronological() {
             .contains("omitted")
     );
 }
+
+#[test]
+fn report_file_names_use_utc_dates() {
+    assert_eq!(report_stamp(0), "19700101-000000");
+    assert_eq!(report_stamp(1_766_037_600), "20251218-060000");
+    assert_eq!(report_stamp(951_782_400), "20000229-000000");
+}
+
+#[test]
+fn report_tail_keeps_whole_redacted_lines() {
+    let dir = tempfile::tempdir().unwrap();
+    let log = dir.path().join("launcher.log");
+    fs::write(&log, "first line\nsecond line\nthird line\n").unwrap();
+    let scrub = Redactor::new(&crate::config::Paths::default(), dir.path());
+    assert_eq!(redacted_tail(&log, 1024, &scrub).unwrap(), "first line\nsecond line\nthird line\n");
+    // A cut first line is dropped rather than shown partly redacted.
+    assert_eq!(redacted_tail(&log, 15, &scrub).unwrap(), "third line\n");
+    assert!(redacted_tail(&dir.path().join("missing.log"), 1024, &scrub).is_none());
+}

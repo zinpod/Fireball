@@ -596,6 +596,7 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
       break
     }
     case 'copy-diagnostics':
+    case 'save-report':
     case 'report-issue':
     case 'jump-latest':
     case 'copy-logs':

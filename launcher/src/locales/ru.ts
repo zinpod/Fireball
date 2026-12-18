@@ -1673,5 +1673,7 @@ export default {
   "{0} {1} + {0} FG 2×": "{0} «{1}» + генерация кадров {0} 2×",
   "{0} · {1} video memory": "{0} · видеопамять: {1}",
   "License": "Лицензия",
-  "View license": "Показать лицензию"
+  "View license": "Показать лицензию",
+  "Save report": "Сохранить отчёт",
+  "Report saved as {0}. Attach it to your bug report.": "Отчёт сохранён как {0}. Приложите его к сообщению об ошибке."
 } satisfies Record<string, string>

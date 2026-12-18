@@ -1,4 +1,4 @@
-import { copyDiagnostics, reportIssue, type DiagnosticLogLine, type DiagnosticStatus } from '../api/diagnostics'
+import { copyDiagnostics, reportIssue, saveReport, type DiagnosticLogLine, type DiagnosticStatus } from '../api/diagnostics'
 import { backendText } from '../backend-text'
 import { defaultUpscalerMode, icons, launchFields } from '../controls'
 import { flashCopied, setNotice } from '../feedback'
@@ -177,8 +177,10 @@ let pendingFrame: number | undefined
 
 function renderLogActions(): string {
   return `<div class="console-actions log-header-actions">
-    <button type="button" class="btn sm primary" data-action="copy-diagnostics">${icons.copy}<span>${tx('Copy diagnostics')}</span></button>
+    <button type="button" class="btn sm primary" data-action="save-report">${icons.download}<span>${tx('Save report')}</span></button>
+    <button type="button" class="btn sm" data-action="copy-diagnostics">${icons.copy}<span>${tx('Copy diagnostics')}</span></button>
     <button type="button" class="btn sm" data-action="open-logs">${icons.folder}<span>${tx('Open Logs Folder')}</span></button>
+    <button type="button" class="btn sm" data-action="report-issue">${tx('Report issue')}</button>
   </div>`
 }
 
@@ -369,13 +371,18 @@ let diagnosticsError: typeof state.notice
 async function runLogAction(name: string, triggerBtn?: HTMLButtonElement): Promise<void> {
   switch (name) {
     case 'copy-diagnostics':
+    case 'save-report':
     case 'report-issue':
       el('diagnostics-toast')?.remove()
       if (diagnosticsError && state.notice === diagnosticsError) setNotice()
       diagnosticsError = undefined
       try {
         if (name === 'report-issue') await reportIssue()
-        else {
+        else if (name === 'save-report') {
+          const path = await saveReport(state.config)
+          const file = path.split(/[\\/]/).pop() ?? path
+          setNotice(t('Report saved as {0}. Attach it to your bug report.', file))
+        } else {
           await copyDiagnostics(state.config)
           showDiagnosticsToast()
         }

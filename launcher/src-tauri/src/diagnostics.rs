@@ -183,6 +183,128 @@ pub(crate) async fn build_diagnostics(
     .map_err(|_| "Could not build diagnostics.".to_owned())
 }
 
+/// Fireball: one file a player can attach to a bug report. Every line of every
+/// log passes the same redaction as Copy diagnostics, so personal paths, user
+/// and computer names never enter the ZIP.
+#[tauri::command]
+pub(crate) async fn save_report(state: State<'_, Launcher>, config: Config) -> Reply<String> {
+    let base = state.base.clone();
+    let history = state.runner.history.lock().unwrap().clone();
+    async_runtime::spawn_blocking(move || {
+        let path = write_report(&config, &base, &history, &hardware::for_diagnostics())
+            .map_err(|error| format!("Could not save the report: {error:#}"))?;
+        if let Some(dir) = path.parent() {
+            let _ = crate::platform::open(dir.as_os_str());
+        }
+        Ok(path.to_string_lossy().into_owned())
+    })
+    .await
+    .map_err(|_| "Could not save the report.".to_owned())?
+}
+
+const REPORT_LOG_BYTES: u64 = 4 * 1024 * 1024;
+const REPORT_CRASH_BYTES: u64 = 1024 * 1024;
+
+/// The end of a log file, whole lines only, each line redacted.
+fn redacted_tail(path: &Path, max: u64, scrub: &Redactor) -> Option<String> {
+    use std::io::{Read, Seek, SeekFrom};
+    let mut file = std::fs::File::open(path).ok()?;
+    let len = file.metadata().ok()?.len();
+    let start = len.saturating_sub(max);
+    file.seek(SeekFrom::Start(start)).ok()?;
+    let mut bytes = Vec::new();
+    file.take(max).read_to_end(&mut bytes).ok()?;
+    let text = String::from_utf8_lossy(&bytes);
+    // A cut first line could hide a path prefix from the redactor: drop it.
+    let text = if start > 0 { text.split_once('\n').map_or("", |(_, rest)| rest) } else { &text };
+    let mut out = String::with_capacity(text.len());
+    for line in text.lines() {
+        let line: String = line.chars().take(MAX_LINE_BYTES).collect();
+        out.push_str(&scrub.line(&line));
+        out.push('\n');
+    }
+    Some(out)
+}
+
+/// UTC `YYYYMMDD-HHMMSS` without a date library.
+fn report_stamp(secs: u64) -> String {
+    let days = (secs / 86_400) as i64;
+    let rem = secs % 86_400;
+    // Civil-from-days (Howard Hinnant).
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = yoe + era * 400 + i64::from(month <= 2);
+    format!(
+        "{year:04}{month:02}{day:02}-{:02}{:02}{:02}",
+        rem / 3600,
+        rem % 3600 / 60,
+        rem % 60
+    )
+}
+
+fn write_report(
+    config: &Config,
+    base: &Path,
+    history: &History,
+    hw: &hardware::Hardware,
+) -> anyhow::Result<std::path::PathBuf> {
+    use anyhow::Context;
+    use std::io::Write as _;
+    let scrub = Redactor::new(&config.paths, base);
+    let mut files: Vec<(&str, String)> = vec![(
+        "README.txt",
+        "Fireball problem report\n\n\
+         diagnostics.txt: versions, PC summary, launch settings and recent log lines.\n\
+         launcher.log: the launcher and game log.\n\
+         crashes.log / prep-crashes.log: crash records, when there are any.\n\n\
+         Personal folders, user and computer names are replaced with placeholders such as <HOME>.\n\
+         No game files or saves are included. Attach this ZIP to your bug report.\n"
+            .to_owned(),
+    )];
+    files.push(("diagnostics.txt", report(config, base, history, MAX_LINES, hw)));
+    if let Some(log) = redacted_tail(&base.join("logs").join("launcher.log"), REPORT_LOG_BYTES, &scrub) {
+        files.push(("launcher.log", log));
+    }
+    let runtime = process::runtime_dir(&config.paths.larp_exe).ok();
+    let crash = [Some(config.paths.data_dir.clone()), runtime]
+        .into_iter()
+        .flatten()
+        .filter(|dir| !dir.as_os_str().is_empty())
+        .find_map(|dir| redacted_tail(&dir.join("7952987A").join("crashes.log"), REPORT_CRASH_BYTES, &scrub));
+    if let Some(crash) = crash {
+        files.push(("crashes.log", crash));
+    }
+    if !config.paths.cache_dir.as_os_str().is_empty()
+        && let Some(prep) =
+            redacted_tail(&config.paths.cache_dir.join("prep-crashes.log"), REPORT_CRASH_BYTES, &scrub)
+    {
+        files.push(("prep-crashes.log", prep));
+    }
+
+    let dir = base.join("reports");
+    std::fs::create_dir_all(&dir).context("Creating the reports folder")?;
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
+    let path = dir.join(format!("Fireball-report-{}.zip", report_stamp(secs)));
+    let file = std::fs::File::create(&path).context("Creating the report file")?;
+    let mut zip = zip::ZipWriter::new(file);
+    let options = zip::write::SimpleFileOptions::default()
+        .compression_method(zip::CompressionMethod::Deflated);
+    for (name, text) in &files {
+        zip.start_file(*name, options)?;
+        zip.write_all(text.as_bytes())?;
+    }
+    zip.finish().context("Writing the report file")?;
+    Ok(path)
+}
+
 fn runtime_version<'a>(build: Option<&str>, launcher_build: &str, version: &'a str) -> &'a str {
     // Only a paired release stamp identifies the runtime's release version.
     if build == Some(launcher_build) && launcher_build != "dev" {

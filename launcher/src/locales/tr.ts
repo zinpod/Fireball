@@ -1423,5 +1423,7 @@ export default {
   "{0} {1} + {0} FG 2×": "{0} {1} + {0} 2× kare oluşturma",
   "{0} · {1} video memory": "{0} · Ekran kartı belleği: {1}",
   "License": "Lisans",
-  "View license": "Lisansı görüntüle"
+  "View license": "Lisansı görüntüle",
+  "Save report": "Raporu kaydet",
+  "Report saved as {0}. Attach it to your bug report.": "Rapor {0} olarak kaydedildi. Hata bildiriminize ekleyin."
 } satisfies Record<string, string>

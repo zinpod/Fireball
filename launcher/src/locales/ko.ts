@@ -1634,5 +1634,7 @@ export default {
   "{0} {1} + {0} FG 2×": "{0} {1} + {0} 2× 프레임 생성",
   "{0} · {1} video memory": "{0} · 비디오 메모리 {1}",
   "License": "라이선스",
-  "View license": "라이선스 보기"
+  "View license": "라이선스 보기",
+  "Save report": "보고서 저장",
+  "Report saved as {0}. Attach it to your bug report.": "보고서를 {0}(으)로 저장했습니다. 버그 신고에 첨부하세요."
 } satisfies Record<string, string>

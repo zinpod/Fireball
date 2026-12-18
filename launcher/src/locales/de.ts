@@ -1423,5 +1423,7 @@ export default {
   "{0} {1} + {0} FG 2×": "{0} {1} + {0} FG (2×)",
   "{0} · {1} video memory": "{0} · {1} Grafikspeicher",
   "License": "Lizenz",
-  "View license": "Lizenz anzeigen"
+  "View license": "Lizenz anzeigen",
+  "Save report": "Bericht speichern",
+  "Report saved as {0}. Attach it to your bug report.": "Bericht als {0} gespeichert. Hänge ihn an deine Fehlermeldung an."
 } satisfies Record<string, string>

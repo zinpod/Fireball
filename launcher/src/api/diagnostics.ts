@@ -31,6 +31,11 @@ export async function copyDiagnostics(config: Config, linesPerSource = 40): Prom
   await navigator.clipboard.writeText(await buildDiagnostics(config, linesPerSource))
 }
 
+/** Fireball: writes one redacted ZIP for a bug report and opens its folder. Returns the file path. */
+export function saveReport(config: Config): Promise<string> {
+  return invoke<string>('save_report', { config })
+}
+
 export function reportIssue(): Promise<void> {
   return invoke<void>('open_link', { name: 'report-issue' })
 }

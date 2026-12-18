@@ -1585,5 +1585,7 @@ export default {
   "{0}/{1} runtimes verified": "{0}/{1} ランタイム検証済み",
   "Press F9 in game for the performance overlay.": "ゲーム中に F9 を押すとパフォーマンスオーバーレイを表示します。",
   "License": "ライセンス",
-  "View license": "ライセンスを表示"
+  "View license": "ライセンスを表示",
+  "Save report": "レポートを保存",
+  "Report saved as {0}. Attach it to your bug report.": "レポートを {0} として保存しました。不具合報告に添付してください。"
 } satisfies Record<string, string>
