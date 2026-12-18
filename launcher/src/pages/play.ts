@@ -257,6 +257,7 @@ function renderPlay(): string {
   const setup = showFirstRun()
   // Prepare can run before the data folder is ready for Play.
   return `
+    <div class="fb-play-grid${setup ? ' is-setup' : ''}">
     <div class="play-stack">
       <section id="crash-card" tabindex="-1" aria-labelledby="crash-title" hidden></section>
       ${setup ? renderFirstRunSetup() : ''}
@@ -301,6 +302,7 @@ function renderPlay(): string {
         </div>
         <div id="quick-graphics-body">${renderQuickGraphicsInner()}</div>
       </section>` : ''}
+    </div>
     </div>`
 }
 

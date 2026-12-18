@@ -66,12 +66,12 @@ import { invoke } from '@tauri-apps/api/core'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 
 const pages: Record<Tab, { label: string; icon: string; page: Page }> = {
-  Play: { label: 'Play', icon: icons.play, page: playPage },
-  Settings: { label: 'Settings', icon: icons.settings, page: settingsPage },
-  Saves: { label: 'Saves', icon: icons.folder, page: savesPage },
-  Mods: { label: 'Mods', icon: icons.mods, page: modsPage },
-  System: { label: 'System', icon: icons.setup, page: systemPage },
-  Logs: { label: 'Logs', icon: icons.console, page: logsPage },
+  Play: { label: 'Play', icon: icons.tabFlame, page: playPage },
+  Settings: { label: 'Settings', icon: icons.tabSliders, page: settingsPage },
+  Saves: { label: 'Saves', icon: icons.tabDisk, page: savesPage },
+  Mods: { label: 'Mods', icon: icons.tabPuzzle, page: modsPage },
+  System: { label: 'System', icon: icons.tabChip, page: systemPage },
+  Logs: { label: 'Logs', icon: icons.tabScroll, page: logsPage },
 }
 
 const app = document.querySelector<HTMLDivElement>('#app')!
@@ -340,6 +340,7 @@ function renderPane(): void {
     profiles.innerHTML = state.tab === 'Settings' ? renderProfileControls() : ''
   }
 
+  canvas.classList.toggle('is-play', state.tab === 'Play')
   canvas.classList.toggle('is-console', state.tab === 'Logs')
   pane.setAttribute('aria-labelledby', 'tab-' + state.tab)
 
@@ -688,20 +689,13 @@ function mountShell(): void {
   state.tab = normalizeTab(state.tab)
   app.innerHTML = `
     <div class="app-frame" id="app-frame">
-      <div class="titlebar" data-tauri-drag-region>
-        <div class="win-controls" role="group" aria-label="${tx('Window controls')}">
-          <button type="button" class="win-btn" data-action="win-min" title="${tx('Minimize')}" aria-label="${tx('Minimize window')}">${icons.winMin}</button>
-          <button type="button" class="win-btn" id="win-max-btn" data-action="win-max" title="${tx('Maximize')}" aria-label="${tx('Maximize window')}">${icons.winMax}</button>
-          <button type="button" class="win-btn close" data-action="win-close" title="${tx('Close')}" aria-label="${tx('Close window')}">${icons.winClose}</button>
+      <header class="fb-topbar" data-tauri-drag-region>
+        <div class="fb-brand wordmark" data-tauri-drag-region aria-label="Fireball">
+          <span class="fb-brand-logo" data-tauri-drag-region>${icons.brandLogo}</span>
+          <span class="wordmark-name" data-tauri-drag-region>FIREBALL</span>
         </div>
-      </div>
-
-      <div class="shell">
-        <aside class="rail" aria-label="${tx('Launcher navigation')}">
-          <div class="wordmark" data-tauri-drag-region aria-label="Fireball">
-            <span class="wordmark-name" data-tauri-drag-region>FIREBALL</span>
-          </div>
-          <nav class="rail-nav" role="tablist" aria-orientation="vertical" aria-label="${tx('Primary views')}">
+        <div class="fb-topbar-nav fb-lockable" data-tauri-drag-region>
+          <nav class="rail-nav" role="tablist" aria-orientation="horizontal" aria-label="${tx('Primary views')}">
             ${Object.entries(pages).map(
               ([id, item]) => `
               <button type="button" class="nav-item" id="tab-${id}" role="tab"
@@ -715,15 +709,23 @@ function mountShell(): void {
               </button>`,
             ).join('')}
           </nav>
-          <div class="rail-footer">
+          <div class="fb-topbar-update">
             ${updateMenu()}
           </div>
-        </aside>
+        </div>
+        <div class="win-controls" role="group" aria-label="${tx('Window controls')}">
+          <button type="button" class="win-btn" data-action="win-min" title="${tx('Minimize')}" aria-label="${tx('Minimize window')}">${icons.winMin}</button>
+          <button type="button" class="win-btn" id="win-max-btn" data-action="win-max" title="${tx('Maximize')}" aria-label="${tx('Maximize window')}">${icons.winMax}</button>
+          <button type="button" class="win-btn close" data-action="win-close" title="${tx('Close')}" aria-label="${tx('Close window')}">${icons.winClose}</button>
+        </div>
+      </header>
 
+      <div class="shell fb-shell">
         <div class="workspace">
           <main class="canvas" id="canvas">
             <div class="canvas-inner">
               <header class="page-head">
+                <span class="fb-hero-logo">${icons.brandLogo}</span>
                 <h1 class="page-title" id="topbar-title">${tx('Play')}</h1>
                 <p class="page-meta" id="topbar-meta"></p>
                 ${renderLogActions()}
