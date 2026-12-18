@@ -210,6 +210,29 @@ async function refreshRuntimes(rerender = true): Promise<void> {
   }
 }
 
+/**
+ * Fireball: Play and Prepare Shaders need the core runtimes (the Direct3D 12
+ * Agility SDK and SDL). Without them the core stops with 0x887E0003, so fetch
+ * any that are missing first. Returns false when they still are not there.
+ */
+async function ensureCoreRuntimes(): Promise<boolean> {
+  const larpExe = state.config.paths.larpExe
+  if (!larpExe) return true
+  let packages: Package[]
+  try {
+    packages = await invoke<Package[]>('runtime_status', { larpExe })
+  } catch {
+    return true // The core reports its own error if something is really missing.
+  }
+  state.packages = packages
+  const wanted = state.boot?.platform?.agility === false ? ['sdl'] : ['agility', 'sdl']
+  const missing = wanted.filter(id => packages.find(pkg => pkg.id === id)?.status === 'Missing')
+  if (!missing.length) return true
+  await installRuntimeIds(missing)
+  if (missing.every(id => state.packages.find(pkg => pkg.id === id)?.status !== 'Missing')) return true
+  setNotice(t('Fireball needs {0} before it can start. Check your internet connection, then install it in Settings → Tools.', missing.join(', ')), true)
+  return false
+}
 async function installRuntimeIds(ids: string[]): Promise<void> {
   if (state.runtimeBusy || state.setupBusy || state.updateInstalling || isBusyProcess() || !state.config.paths.larpExe || !ids.length) return
   state.runtimeBusy = true
@@ -524,6 +547,7 @@ async function runSetupAction(name: string, triggerBtn?: HTMLButtonElement): Pro
 
 export {
   drawRuntimeProgress,
+  ensureCoreRuntimes,
   installRuntimeIds,
   openRuntimeFolder,
   refreshPcChecks,

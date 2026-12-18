@@ -1684,5 +1684,6 @@ export default {
   "Open game folder": "Open game folder",
   "Manage folders": "Manage folders",
   "Saves and backups": "Saves and backups",
-  "Help and license": "Help and license"
+  "Help and license": "Help and license",
+  "Fireball needs {0} before it can start. Check your internet connection, then install it in Settings → Tools.": "Fireball needs {0} before it can start. Check your internet connection, then install it in Settings → Tools."
 } satisfies Record<string, string>

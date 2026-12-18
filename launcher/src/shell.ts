@@ -25,6 +25,7 @@ import {
   settingsPage,
 } from './pages/settings'
 import {
+  ensureCoreRuntimes,
   installRuntimeIds,
   refreshPcChecks,
   refreshRuntimes,
@@ -421,6 +422,9 @@ async function launchProcess(kind: ProcessKind, playAfter = false): Promise<void
   if (state.boot?.platform?.importPath || (kind !== 'profile' && requiredSetupFailure())) return
   if (kind === 'profile' && state.boot?.platform?.profile === false) return
   if (!pathsReady(kind, state.pathStates)) return
+  // Fetch the Agility SDK and SDL first: a first run without them cannot start.
+  if (kind !== 'profile' && !await ensureCoreRuntimes()) return
+  if (isBusyProcess() || state.runtimeBusy || state.updateInstalling) return
   state.starting = true
   updateChrome()
 
