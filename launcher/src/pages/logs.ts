@@ -263,8 +263,25 @@ function createLogRowElement(line: StoredLogLine, highlights?: RegExp): HTMLDivE
   return row
 }
 
+let homeFrame: number | undefined
+
+/** Fireball Home: the last log lines, as plain text. */
+function refreshHomeLog(): void {
+  const pre = el('fb-home-log')
+  if (!pre) return
+  const atEnd = pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 8
+  pre.textContent = logBuffer.lines.slice(-200).map(formatPlainLog).join('') || t('No log lines yet.')
+  if (atEnd) pre.scrollTop = pre.scrollHeight
+}
+
 function appendLogs(batch: DiagnosticLogLine[], timestamp: string): void {
   logBuffer.append(batch, timestamp)
+  if (state.tab === 'Play' && homeFrame === undefined && typeof requestAnimationFrame === 'function') {
+    homeFrame = requestAnimationFrame(() => {
+      homeFrame = undefined
+      refreshHomeLog()
+    })
+  }
   if (state.tab !== 'Logs' || pendingFrame !== undefined) return
   pendingFrame = requestAnimationFrame(() => {
     pendingFrame = undefined
@@ -414,6 +431,7 @@ async function runLogAction(name: string, triggerBtn?: HTMLButtonElement): Promi
 export {
   appendLogs,
   logsPage,
+  refreshHomeLog,
   refreshLogs,
   refineFailureNotice,
   renderLogActions,

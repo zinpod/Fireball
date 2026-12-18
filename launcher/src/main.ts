@@ -131,6 +131,10 @@ function wireEvents(): void {
       } else if (handleBindingClick(button)) {
         return
       } else if (button.dataset.jumpSettings || button.dataset.settingsTab) {
+        if (state.fbAbout) {
+          state.fbAbout = false
+          if (state.tab === 'Settings') renderPane()
+        }
         selectSettingsSection((button.dataset.jumpSettings || button.dataset.settingsTab) as SettingsTab, selectTab, button.dataset.focusPath)
         if (button.hasAttribute('data-show-overrides')) {
           const pins = document.querySelector<HTMLDetailsElement>('.runner-pins')
@@ -142,6 +146,10 @@ function wireEvents(): void {
         }
       } else if (button.dataset.tab) {
         state.capturingBind = null
+        if (state.fbAbout) {
+          state.fbAbout = false
+          if (state.tab === 'Settings' && button.dataset.tab === 'Settings') renderPane()
+        }
         selectTab(button.dataset.tab, button.getAttribute('role') !== 'tab')
       } else if (button.dataset.onboard) {
         await runFirstRunAction(button, pickPath, launchProcess)

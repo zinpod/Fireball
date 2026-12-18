@@ -100,7 +100,35 @@ function handleLaunchInput(target: HTMLInputElement | HTMLSelectElement, key: ke
   setLaunchOptionValue(key, value)
 }
 
+// Fireball: Settings > About.
+function renderAbout(): string {
+  const version = state.boot?.appVersion ?? ''
+  return `<div class="fb-about">
+    <section class="fb-card fb-about-card">
+      <span class="fb-about-logo">${icons.brandLogo}</span>
+      <div class="fb-about-copy">
+        <h2 class="fb-about-title">FIREBALL</h2>
+        <p class="quick-hint"><bdi dir="ltr">v${esc(version)}</bdi></p>
+        <div class="fb-card-actions">
+          <button type="button" class="btn sm primary" data-action="check-update">${icons.refresh}<span>${tx('Check for updates')}</span></button>
+          <button type="button" class="btn sm" data-action="previous-versions">${icons.revert}<span>${tx('Other versions')}</span></button>
+        </div>
+      </div>
+    </section>
+    <section class="fb-card">
+      <h2 class="section-title">${tx('Help and license')}</h2>
+      <div class="fb-card-actions">
+        <button type="button" class="btn sm" data-action="open-link" data-link="github">${icons.github}<span>${tx('Fireball on GitHub')}</span></button>
+        <button type="button" class="btn sm" data-action="report-issue">${tx('Report issue')}</button>
+        <button type="button" class="btn sm" data-action="save-report">${icons.download}<span>${tx('Save report')}</span></button>
+        <button type="button" class="btn sm" data-action="open-link" data-link="license">${tx('View license')}</button>
+      </div>
+    </section>
+  </div>`
+}
+
 function renderSettings(): string {
+  if (state.fbAbout) return renderAbout()
   return `<div class="settings-shell">
     <div class="settings-tools">
       <div class="search-wrap">

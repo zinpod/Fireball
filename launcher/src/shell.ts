@@ -74,10 +74,42 @@ const pages: Record<Tab, { label: string; icon: string; page: Page }> = {
   Logs: { label: 'Logs', icon: icons.tabScroll, page: logsPage },
 }
 
+// Fireball sidebar. Logs and System stay reachable from Home and Settings.
+const navItems: { tab: Tab; label: string; icon: string; also: string }[] = [
+  { tab: 'Play', label: 'Home', icon: icons.tabFlame, also: 'Logs' },
+  { tab: 'Mods', label: 'Mods', icon: icons.tabPuzzle, also: '' },
+  { tab: 'Saves', label: 'Files', icon: icons.tabDisk, also: '' },
+  { tab: 'Settings', label: 'Settings', icon: icons.tabSliders, also: 'System' },
+]
+
+const pageTitles: Record<Tab, string> = {
+  Play: 'Home', Settings: 'Settings', Saves: 'Files', Mods: 'Mods', System: 'Settings', Logs: 'Fireball logs',
+}
+
+/** Settings sub-tabs: Preferences and Folders are settings sections, Tools is System. */
+function renderSettingsNav(): string {
+  return `<nav class="fb-subnav" id="fb-subnav" aria-label="${tx('Settings')}" hidden>
+    <button type="button" data-fb-view="prefs" data-jump-settings="game">${tx('Preferences')}</button>
+    <button type="button" data-fb-view="folders" data-jump-settings="folders">${tx('Folders')}</button>
+    <button type="button" data-fb-view="tools" data-tab="System">${tx('Tools')}</button>
+    <button type="button" data-fb-view="about" data-action="fb-about">${tx('About')}</button>
+  </nav>`
+}
+
+function updateSettingsNav(): void {
+  const nav = el('fb-subnav')
+  if (!nav || typeof nav.querySelectorAll !== 'function') return
+  nav.hidden = state.tab !== 'Settings' && state.tab !== 'System'
+  const view = state.tab === 'System' ? 'tools' : state.fbAbout ? 'about' : state.settingsTab === 'folders' ? 'folders' : 'prefs'
+  for (const btn of nav.querySelectorAll<HTMLButtonElement>('[data-fb-view]')) {
+    btn.setAttribute('aria-current', String(btn.dataset.fbView === view))
+  }
+}
+
 const app = document.querySelector<HTMLDivElement>('#app')!
 
 function getPageTitleHtml(): string {
-  return esc(state.tab === 'Play' ? playHeading()[0] : t(state.tab))
+  return esc(state.tab === 'Play' ? playHeading()[0] : t(pageTitles[state.tab]))
 }
 
 function getTopbarSubtitle(): string {
@@ -119,7 +151,7 @@ function updatePaletteTrigger(): void {
 
 function updateSystemBadge(): void {
   const badge = el('nav-badge-system')
-  const tab = el('tab-System')
+  const tab = el('tab-System') ?? el('tab-Settings')
   if (!badge || !tab) return
   const checks = state.setupChecks.filter(check => check.status === 'bad' || check.status === 'warn').length
   const runtimes = state.runtimesChecked ? selectedRuntimes().pending.length : 0
@@ -144,12 +176,13 @@ function updateChrome(): void {
   if (pane) pane.inert = state.editingProfile || state.updateInstalling
   syncRunnerControls()
   for (const btn of document.querySelectorAll<HTMLButtonElement>('.rail-nav [role="tab"][data-tab]')) {
-    const selected = btn.dataset.tab === state.tab
+    const selected = btn.dataset.tab === state.tab || (btn.dataset.also ?? '').split(' ').includes(state.tab)
     btn.setAttribute('aria-selected', String(selected))
     btn.tabIndex = selected ? 0 : -1
   }
 
   updateSystemBadge()
+  updateSettingsNav()
 
   const consoleDot = el('nav-dot-console')
   if (consoleDot) consoleDot.hidden = !state.process?.active
@@ -345,12 +378,42 @@ function renderPane(): void {
   pane.setAttribute('aria-labelledby', 'tab-' + state.tab)
 
   const { page } = pages[state.tab]
+  parkHomeControls()
   const html = page.render()
   if (page.restoreFocus) replaceContent(pane, html)
   else pane.innerHTML = html
   page.mounted?.()
+  placeHomeControls()
 
   updateChrome()
+}
+
+/** Move the Play controls back to the frame before the page that holds them is replaced. */
+function parkHomeControls(): void {
+  if (typeof HTMLElement === 'undefined') return
+  const bar = document.querySelector<HTMLElement>('.actionbar')
+  const frame = el('app-frame')
+  if (bar && frame && bar.parentElement !== frame) frame.insertBefore(bar, el('update-progress'))
+  const facts = el('play-facts')
+  const head = document.querySelector('.page-head')
+  if (facts && head && facts.parentElement !== head) head.append(facts)
+}
+/** Fireball: on Home the Play controls and status chips sit in the banner; elsewhere the footer holds them. */
+function placeHomeControls(): void {
+  if (typeof HTMLElement === 'undefined') return
+  const bar = document.querySelector<HTMLElement>('.actionbar')
+  const facts = el('play-facts')
+  const slot = el('fb-hero-actions')
+  const factsSlot = el('fb-hero-facts')
+  const frame = el('app-frame')
+  if (bar) {
+    if (slot) slot.append(bar)
+    else if (frame && bar.parentElement !== frame) frame.insertBefore(bar, el('update-progress'))
+  }
+  if (facts) {
+    if (factsSlot) factsSlot.append(facts)
+    else document.querySelector('.page-head')?.append(facts)
+  }
 }
 
 async function launchProcess(kind: ProcessKind, playAfter = false): Promise<void> {
@@ -657,6 +720,14 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
     case 'previous-versions':
       await showPreviousVersions()
       break
+    case 'fb-open-folder':
+      await invoke<void>('open_install_folder', { config: state.config, which: triggerBtn?.dataset.folder ?? '' })
+      break
+    case 'fb-about':
+      state.fbAbout = true
+      if (state.tab === 'Settings') renderPane()
+      else selectTab('Settings')
+      break
     case 'check-update':
       await checkForUpdates(true)
       break
@@ -689,45 +760,46 @@ function mountShell(): void {
   state.tab = normalizeTab(state.tab)
   app.innerHTML = `
     <div class="app-frame" id="app-frame">
-      <header class="fb-topbar" data-tauri-drag-region>
-        <div class="fb-brand wordmark" data-tauri-drag-region aria-label="Fireball">
-          <span class="fb-brand-logo" data-tauri-drag-region>${icons.brandLogo}</span>
-          <span class="wordmark-name" data-tauri-drag-region>FIREBALL</span>
-        </div>
-        <div class="fb-topbar-nav fb-lockable" data-tauri-drag-region>
-          <nav class="rail-nav" role="tablist" aria-orientation="horizontal" aria-label="${tx('Primary views')}">
-            ${Object.entries(pages).map(
-              ([id, item]) => `
-              <button type="button" class="nav-item" id="tab-${id}" role="tab"
-                data-tab="${id}" title="${tx(item.label)}" aria-controls="pane" aria-selected="${id === state.tab}">
-                ${item.icon}
-                <span class="nav-label">${tx(item.label)}</span>
-                <span class="nav-meta">
-                  ${id === 'System' ? '<span class="nav-pill" id="nav-badge-system" aria-hidden="true" hidden>0</span>' : ''}
-                  ${id === 'Logs' ? '<span class="dot live" id="nav-dot-console" hidden></span>' : ''}
-                </span>
-              </button>`,
-            ).join('')}
-          </nav>
-          <div class="fb-topbar-update">
-            ${updateMenu()}
-          </div>
-        </div>
+      <div class="fb-titlebar" data-tauri-drag-region>
         <div class="win-controls" role="group" aria-label="${tx('Window controls')}">
           <button type="button" class="win-btn" data-action="win-min" title="${tx('Minimize')}" aria-label="${tx('Minimize window')}">${icons.winMin}</button>
           <button type="button" class="win-btn" id="win-max-btn" data-action="win-max" title="${tx('Maximize')}" aria-label="${tx('Maximize window')}">${icons.winMax}</button>
           <button type="button" class="win-btn close" data-action="win-close" title="${tx('Close')}" aria-label="${tx('Close window')}">${icons.winClose}</button>
         </div>
-      </header>
+      </div>
 
       <div class="shell fb-shell">
+        <aside class="fb-sidebar fb-lockable" aria-label="${tx('Launcher navigation')}" data-tauri-drag-region>
+          <div class="fb-brand wordmark" data-tauri-drag-region aria-label="Fireball">
+            <span class="fb-brand-logo" data-tauri-drag-region>${icons.brandLogo}</span>
+            <span class="wordmark-name" data-tauri-drag-region>FIREBALL</span>
+          </div>
+          <nav class="rail-nav" role="tablist" aria-orientation="vertical" aria-label="${tx('Primary views')}">
+            ${navItems.map(item => `
+              <button type="button" class="nav-item" id="tab-${item.tab}" role="tab" data-tab="${item.tab}"
+                data-also="${item.also}" title="${tx(item.label)}" aria-controls="pane" aria-selected="${item.tab === state.tab}">
+                ${item.icon}
+                <span class="nav-label">${tx(item.label)}</span>
+                <span class="nav-meta">
+                  ${item.tab === 'Settings' ? '<span class="nav-pill" id="nav-badge-system" aria-hidden="true" hidden>0</span>' : ''}
+                  ${item.tab === 'Play' ? '<span class="dot live" id="nav-dot-console" hidden></span>' : ''}
+                </span>
+              </button>`).join('')}
+          </nav>
+          <div class="fb-sidebar-foot">
+            <button type="button" class="fb-github" data-action="open-link" data-link="github" title="${tx('Fireball on GitHub')}">
+              ${icons.github}<span>${tx('Fireball on GitHub')}</span>
+            </button>
+          </div>
+        </aside>
+
         <div class="workspace">
           <main class="canvas" id="canvas">
             <div class="canvas-inner">
               <header class="page-head">
-                <span class="fb-hero-logo">${icons.brandLogo}</span>
                 <h1 class="page-title" id="topbar-title">${tx('Play')}</h1>
                 <p class="page-meta" id="topbar-meta"></p>
+                ${renderSettingsNav()}
                 ${renderLogActions()}
                 <button type="button" class="btn sm" id="setup-recheck" data-action="setup-recheck" hidden>${icons.refresh}<span>${tx('Recheck all')}</span></button>
                 <div class="facts-bar" id="play-facts" hidden></div>
@@ -740,6 +812,7 @@ function mountShell(): void {
         </div>
       </div>
 
+      <div class="fb-version fb-lockable">${updateMenu()}</div>
       ${actionbar()}
       <div class="update-banner" id="update-progress" role="status" hidden></div>
     </div>

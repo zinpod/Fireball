@@ -1,7 +1,7 @@
 /* ============================================================================
  * Fireball launcher look. Loaded last, over style.css and shell.css.
  *
- *   - top bar: logo and wordmark, tabs, version, window buttons
+ *   - sidebar: logo badge, Home / Mods / Files / Settings, GitHub
  *   - charcoal page, ember red (#C8232B) for highlights and glow,
  *     gold (theme --accent, #F5A800 in the default theme) for the main action
  *   - Barlow Condensed for headings and tabs, Inter for text
@@ -89,7 +89,6 @@
   --r: 10px;
   --r-in: 7px;
   --radius-md: 14px;
-  --fb-topbar-height: 58px;
   --footer-height: 76px;
   --page: var(--bg);
   --raise: var(--surface);
@@ -152,76 +151,78 @@ summary:focus-visible,
 }
 
 /* ---------------------------------------------------------------------------
- * Frame: top bar / page / footer
+ * Frame: thin title strip / sidebar + page / version corner
  * ------------------------------------------------------------------------ */
 
 .app-frame {
+  position: relative;
   background: var(--bg);
 }
 
-.fb-topbar {
-  position: relative;
-  z-index: 5;
+.fb-titlebar {
   flex: none;
   display: flex;
-  align-items: stretch;
-  gap: 14px;
-  height: var(--fb-topbar-height);
-  padding-inline-start: 18px;
-  background: var(--bg-elevated);
-  border-bottom: 1px solid var(--line);
+  justify-content: flex-end;
+  height: 34px;
+  background: var(--bg);
 }
 
-/* thin ember line under the top bar */
-.fb-topbar::after {
-  content: "";
-  position: absolute;
-  inset-inline: 0;
-  bottom: -1px;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, var(--fb-red) 18%, var(--accent) 50%, var(--fb-red) 82%, transparent);
-  opacity: 0.55;
-  pointer-events: none;
-}
-
-.fb-topbar .win-controls {
+.fb-titlebar .win-controls {
   direction: ltr;
-  flex: none;
   height: 100%;
-  margin-inline-start: 4px;
 }
 
-.fb-topbar .win-btn {
+.fb-titlebar .win-btn {
   width: 44px;
   height: 100%;
   color: var(--fg-subtle);
 }
 
-.fb-topbar .win-btn:hover {
+.fb-titlebar .win-btn:hover {
   background: var(--surface);
   color: var(--fg);
 }
 
-.fb-topbar .win-btn.close:hover {
+.fb-titlebar .win-btn.close:hover {
   background: var(--fb-red);
   color: #fff;
 }
 
-.fb-brand.wordmark {
-  flex: none;
+.shell.fb-shell {
+  grid-template-columns: 216px minmax(0, 1fr);
+  background: var(--bg);
+}
+
+.fb-sidebar {
   display: flex;
-  flex-direction: row;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 14px 16px;
+  background: var(--bg);
+}
+
+.fb-brand.wordmark {
+  display: flex;
+  flex-direction: column;
   align-items: center;
   gap: 10px;
-  padding: 0;
+  padding: 0 0 22px;
 }
 
 .fb-brand-logo {
-  width: 34px;
-  height: 34px;
-  flex: none;
-  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--fb-red) 35%, transparent));
-  user-select: none;
+  display: block;
+  width: 104px;
+  height: 104px;
+  filter: drop-shadow(0 0 18px color-mix(in srgb, var(--fb-red) 40%, transparent));
+}
+
+.fb-brand-logo svg,
+.fb-hero-badge svg,
+.fb-about-logo svg {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 .fb-brand .wordmark-name {
@@ -229,193 +230,287 @@ summary:focus-visible,
   font-style: normal;
   font-weight: 800;
   font-stretch: normal;
-  font-size: 25px;
+  font-size: 24px;
   line-height: 1;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--fg);
 }
 
-.fb-topbar-nav {
-  container: fbnav / inline-size;
-  flex: 1;
-  min-width: 0;
+.fb-sidebar .rail-nav {
   display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 10px;
-}
-
-.fb-topbar .rail-nav {
-  display: flex;
-  flex-direction: row;
-  align-items: stretch;
-  gap: 2px;
-  height: 100%;
-  min-width: 0;
-  overflow: visible;
-}
-
-.fb-topbar .nav-item {
-  position: relative;
-  flex: 0 1 auto;
-  height: 100%;
-  min-height: 0;
-  min-width: 0;
-  padding: 0 12px;
-  gap: 8px;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--fg-muted);
-  font-family: var(--font-display);
-  font-size: 16px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-:root[lang="ru"] .fb-topbar .nav-item,
-html[dir="rtl"] .fb-topbar .nav-item {
-  font-size: 13.5px;
-  letter-spacing: 0.01em;
-}
-
-html[dir="rtl"] .fb-topbar .nav-item,
-:root:is([lang="zh-CN"], [lang="zh-TW"], [lang="ja"], [lang="ko"]) .fb-topbar .nav-item {
-  text-transform: none;
-}
-
-.fb-topbar .nav-item > svg {
-  width: 18px;
-  height: 18px;
+  flex-direction: column;
+  gap: 6px;
   flex: none;
 }
 
-.fb-topbar .nav-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
+.fb-sidebar .nav-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 46px;
+  min-height: 46px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: var(--r);
+  background: transparent;
+  color: var(--fg-muted);
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
-.fb-topbar .nav-item:hover:not(:disabled) {
-  background: transparent;
+.fb-sidebar .nav-item > svg {
+  width: 19px;
+  height: 19px;
+  flex: none;
+}
+
+.fb-sidebar .nav-item:hover:not(:disabled) {
+  background: var(--surface);
   color: var(--fg);
 }
 
-.fb-topbar .nav-item[aria-selected="true"] {
-  background: transparent;
+.fb-sidebar .nav-item[aria-selected="true"] {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--fb-red) 30%, var(--surface)), var(--surface));
+  border-color: color-mix(in srgb, var(--fb-red) 55%, transparent);
   color: var(--accent);
 }
 
-/* the active tab sits on an ember bar */
-.fb-topbar .nav-item[aria-selected="true"]::before {
+.fb-sidebar .nav-item[aria-selected="true"]::before {
   content: "";
   display: block;
   position: absolute;
-  inset-inline: 10px;
-  inset-block: auto 0;
-  top: auto;
-  width: auto;
-  height: 3px;
-  border-radius: 3px 3px 0 0;
-  background: linear-gradient(90deg, var(--fb-red), var(--accent));
-  box-shadow: 0 0 14px var(--fb-glow);
+  inset-inline-start: -1px;
+  inset-block: 9px;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--accent);
+  box-shadow: 0 0 10px var(--fb-glow);
 }
 
-.fb-topbar .nav-item:focus-visible {
-  outline-offset: -4px;
+.fb-sidebar .nav-item:focus-visible {
+  outline-offset: -3px;
 }
 
-.fb-topbar .nav-meta {
+.fb-sidebar .nav-meta {
   display: inline-flex;
   align-items: center;
+  margin-inline-start: auto;
 }
 
-.fb-topbar .nav-meta:not(:has(> :not([hidden]))) {
+.fb-sidebar .nav-meta:not(:has(> :not([hidden]))) {
   display: none;
 }
 
-.fb-topbar .nav-pill {
+.fb-sidebar .nav-pill {
   background: var(--fb-red);
   color: #fff;
   font-family: var(--font-sans);
   letter-spacing: 0;
 }
 
-.fb-topbar-update {
-  flex: none;
+.fb-sidebar-foot {
+  margin-top: auto;
+  padding-top: 16px;
+}
+
+.fb-github {
   display: flex;
   align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  height: 42px;
+  border: 1px solid var(--fb-card-line);
+  border-radius: var(--r);
+  background: var(--fb-card);
+  color: var(--fg);
+  font-weight: 650;
+  font-size: 13px;
+  cursor: pointer;
 }
 
-.fb-topbar .rail-update-btn {
-  width: auto;
-  height: 32px;
-  gap: 8px;
-  padding: 0 12px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: transparent;
-  font-size: 12.5px;
+.fb-github svg {
+  width: 17px;
+  height: 17px;
 }
 
-.fb-topbar .rail-update-ver {
-  font-size: 12.5px;
-  font-weight: 700;
-}
-
-.fb-topbar .rail-update-btn.has-update {
-  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
-}
-
-.fb-topbar .compact-update {
-  display: none;
-}
-
-/* Narrow bars: drop the update label, then tab icons, then tab labels. */
-@container fbnav (max-width: 760px) {
-  .fb-topbar .rail-update-label { display: none; }
-  .fb-topbar .nav-item { padding: 0 9px; }
-}
-
-@container fbnav (max-width: 620px) {
-  .fb-topbar .nav-item > svg { display: none; }
-}
-
-@container fbnav (max-width: 470px) {
-  .fb-topbar .nav-item > svg { display: block; }
-  .fb-topbar .nav-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-  .fb-topbar .nav-item { padding: 0 10px; }
-}
-
-.shell.fb-shell {
-  grid-template-columns: minmax(0, 1fr);
-  background: var(--bg);
+.fb-github:hover {
+  border-color: color-mix(in srgb, var(--accent) 50%, transparent);
+  color: var(--accent);
 }
 
 .fb-shell .workspace {
-  --content-inset: 34px;
-  --content-max-width: 1120px;
-  border-radius: 0;
+  --content-inset: 30px;
+  --content-max-width: 1100px;
+  border-radius: var(--radius-md) 0 0 0;
+  border-top: 1px solid var(--fb-card-line);
+  border-inline-start: 1px solid var(--fb-card-line);
   background:
-    radial-gradient(900px 420px at 100% -10%, color-mix(in srgb, var(--fb-red) 9%, transparent), transparent 70%),
-    radial-gradient(700px 360px at -10% 110%, color-mix(in srgb, var(--accent) 5%, transparent), transparent 70%),
-    var(--bg);
+    radial-gradient(900px 420px at 100% -10%, color-mix(in srgb, var(--fb-red) 8%, transparent), transparent 70%),
+    var(--bg-elevated);
 }
 
 .fb-shell .canvas-inner {
   margin-inline: auto;
-  padding-top: 24px;
+  padding-top: 22px;
+  padding-bottom: 40px;
 }
 
+/* version, small, bottom right */
+.fb-version {
+  position: absolute;
+  inset-inline-end: 14px;
+  bottom: 8px;
+  z-index: 4;
+}
+
+.fb-version .rail-update-btn {
+  width: auto;
+  height: 24px;
+  gap: 6px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bg) 70%, transparent);
+  color: var(--fg-subtle);
+  font-size: 11px;
+}
+
+.fb-version .rail-update-ver {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--fg-subtle);
+}
+
+.fb-version .rail-update-label {
+  display: none;
+}
+
+.fb-version .rail-update-btn.has-update .rail-update-label {
+  display: inline;
+  color: var(--accent);
+}
+
+.fb-version .compact-update {
+  display: none;
+}
+
+/* settings sub-tabs */
+.fb-subnav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 14px;
+  padding: 5px;
+  width: fit-content;
+  border: 1px solid var(--fb-card-line);
+  border-radius: calc(var(--r) + 3px);
+  background: var(--bg);
+}
+
+.fb-subnav[hidden] {
+  display: none;
+}
+
+.fb-subnav button {
+  height: 34px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--r-in);
+  background: transparent;
+  color: var(--fg-muted);
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.fb-subnav button:hover {
+  color: var(--fg);
+  background: var(--surface);
+}
+
+.fb-subnav button[aria-current="true"] {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+/* the sub-tabs always sit on their own row under the title */
+.page-head.page-head:has(> #fb-subnav:not([hidden])) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: 16px;
+}
+
+.page-head.page-head:has(> #fb-subnav:not([hidden])) > * {
+  grid-column: 1;
+}
+
+.page-head.page-head:has(> #fb-subnav:not([hidden])) > #setup-recheck {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: center;
+}
+
+.page-head > .fb-subnav {
+  grid-column: 1 / -1;
+}
+
+/* keep the version pill clear of the profile buttons */
+#settings-profile-bar {
+  padding-inline-end: 84px;
+}
+
+/* Mods: rows stay at the top instead of spreading over the page */
+.mods-page {
+  align-content: start;
+}
+
+.mods-page .card {
+  padding: 16px 18px;
+}
+
+/* About has no settings profile */
+.app-frame:has(.fb-about) #settings-profile-bar {
+  display: none;
+}
+
+.card-title {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+:root[lang="ru"] .card-title,
+html[dir="rtl"] .card-title,
+:root:is([lang="zh-CN"], [lang="zh-TW"], [lang="ja"], [lang="ko"]) .card-title {
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+
+/* the version pill must not cover the last row of a page */
+.fb-shell .canvas-inner {
+  padding-bottom: 56px;
+}
+
+/* Preferences and Folders show one section each: the sub-tabs replace the category list. */
+.fb-shell .settings-layout {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.fb-shell .settings-sections,
+.fb-shell .settings-tools {
+  display: none;
+}
 .page-title {
   font-family: var(--font-display);
   font-size: 34px;
@@ -453,21 +548,6 @@ html[dir="rtl"] .section-title {
 
 .section-head {
   border-bottom-color: var(--fb-card-line);
-}
-
-.fb-hero-logo {
-  display: none;
-}
-
-.fb-brand-logo svg,
-.fb-hero-logo svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-
-.fb-brand-logo {
-  display: block;
 }
 
 /* ---------------------------------------------------------------------------
@@ -559,36 +639,22 @@ html[dir="rtl"] .launch-group #launch-more {
   box-shadow: inset 0 0 0 2px var(--fb-red);
 }
 
-/* Play tab: the main button grows into the hero action. */
-.app-frame:has(.canvas.is-play) .actionbar {
-  --footer-height: 92px;
-  height: 92px;
-  background: linear-gradient(0deg, color-mix(in srgb, var(--fb-red) 7%, var(--bg-elevated)), var(--bg-elevated));
+/* Outside Home the footer only appears while something runs. */
+.app-frame > .actionbar {
+  display: none;
 }
 
-.app-frame:has(.canvas.is-play) .launch-group .btn-launch {
-  height: 60px;
-  min-width: 270px;
-  font-size: 28px;
+.app-frame > .actionbar:has(#topbar-launch.is-running),
+.app-frame > .actionbar:has(#shader-progress:not([hidden])) {
+  display: flex;
+  padding-inline-end: 120px;
 }
-
-.app-frame:has(.canvas.is-play) .launch-group #launch-more {
-  height: 60px;
-  width: 46px;
-}
-
-:root[lang="ru"] .app-frame:has(.canvas.is-play) .launch-group .btn-launch,
-html[dir="rtl"] .app-frame:has(.canvas.is-play) .launch-group .btn-launch,
-:root:is([lang="zh-CN"], [lang="zh-TW"], [lang="ja"], [lang="ko"]) .app-frame:has(.canvas.is-play) .launch-group .btn-launch {
-  font-size: 20px;
-}
-
 /* ---------------------------------------------------------------------------
  * Cards
  * ------------------------------------------------------------------------ */
 
 .quick-card,
-.fb-side-card,
+.fb-card,
 .settings-group,
 .console-shell,
 .card {
@@ -597,13 +663,12 @@ html[dir="rtl"] .app-frame:has(.canvas.is-play) .launch-group .btn-launch,
   border-radius: var(--radius-md);
 }
 
-.quick-card,
-.fb-side-card {
+.quick-card {
   padding: 14px 18px 6px;
 }
 
-.fb-side-card {
-  padding-bottom: 16px;
+.fb-card {
+  padding: 16px 18px;
 }
 
 .quick-card .quick-item:last-child {
@@ -615,180 +680,319 @@ html[dir="rtl"] .app-frame:has(.canvas.is-play) .launch-group .btn-launch,
 }
 
 /* ---------------------------------------------------------------------------
- * Play: hero header, status cards, side panel
+ * Home: banner with status and PLAY, then logs and computer cards
  * ------------------------------------------------------------------------ */
 
 .canvas.is-play .page-head {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  grid-template-areas:
-    "logo title"
-    "logo meta"
-    "logo facts";
-  column-gap: 22px;
-  align-items: center;
-  margin-bottom: 20px;
-  padding: 22px 24px;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  margin: 0;
+}
+
+.fb-home {
+  gap: 16px;
+}
+
+.fb-hero {
+  position: relative;
+  overflow: hidden;
+  min-height: 240px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
   border: 1px solid var(--fb-card-line);
   border-radius: calc(var(--radius-md) + 4px);
   background:
-    radial-gradient(520px 260px at 0% 50%, color-mix(in srgb, var(--fb-red) 22%, transparent), transparent 70%),
-    radial-gradient(380px 200px at 100% 0%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 70%),
-    var(--fb-card);
-  overflow: hidden;
+    radial-gradient(60% 90% at 78% 40%, color-mix(in srgb, var(--accent) 38%, transparent), transparent 70%),
+    radial-gradient(70% 110% at 20% 30%, color-mix(in srgb, var(--fb-red) 70%, transparent), transparent 72%),
+    linear-gradient(135deg, #3a0a0d, #160606 60%, #120e06);
 }
 
-.canvas.is-play .page-head > :not(.fb-hero-logo, .page-title, .page-meta, .facts-bar) {
-  grid-column: 1 / -1;
+.fb-hero-art {
+  position: absolute;
+  inset: 0;
+  background-position: center;
+  background-size: cover;
 }
 
-.canvas.is-play .fb-hero-logo {
-  display: block;
-  grid-area: logo;
-  width: 108px;
-  height: 108px;
+/* Fireball artwork when there is no game image: ember streaks. */
+.fb-hero:not(.has-art) .fb-hero-art {
+  background:
+    repeating-linear-gradient(115deg, transparent 0 22px, color-mix(in srgb, var(--accent) 5%, transparent) 22px 24px);
+}
+
+.fb-hero-art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(0deg, rgba(10, 8, 8, 0.92) 0%, rgba(10, 8, 8, 0.55) 45%, rgba(10, 8, 8, 0.05) 100%);
+}
+
+.fb-hero-body {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 22px 24px 18px;
+}
+
+.fb-hero-badge {
+  flex: none;
+  width: 92px;
+  height: 92px;
   filter: drop-shadow(0 0 22px var(--fb-glow));
-  user-select: none;
 }
 
-.canvas.is-play .page-title { grid-area: title; align-self: end; }
-.canvas.is-play .page-meta { grid-area: meta; }
-
-.canvas.is-play .facts-bar {
-  grid-area: facts;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 8px;
-  margin-top: 14px;
+.fb-hero-copy {
+  flex: 1;
+  min-width: 0;
 }
 
-.canvas.is-play .facts-bar[hidden] {
-  display: none;
+.fb-hero-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 44px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  color: #fff;
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.6);
 }
 
-.canvas.is-play .fact-item {
-  justify-content: flex-start;
-  min-height: 40px;
-  padding: 8px 12px;
-  border-radius: var(--r-in);
-  background: color-mix(in srgb, var(--bg) 55%, transparent);
-  border: 1px solid var(--fb-card-line);
-  color: var(--fg);
-  font-size: 12.5px;
-  font-weight: 600;
-  text-align: start;
+.fb-hero-status {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 8px 0 0;
+  font-size: 14px;
+  font-weight: 650;
+  color: #f2ece6;
 }
 
-.canvas.is-play .fact-item.clickable:hover {
-  background: var(--surface);
-  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
-}
+.fb-hero-status .dot.ok { background: var(--ok); box-shadow: 0 0 10px var(--ok); }
+.fb-hero-status .dot.ok + span { color: var(--ok); }
 
-.canvas.is-play .fact-item .dot {
+.fb-hero-actions {
   flex: none;
 }
 
-.fb-play-grid {
-  container: fbplay / inline-size;
+/* the footer, moved into the banner */
+.fb-hero-actions .actionbar {
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.fb-hero-actions .foot-status {
+  display: none;
+}
+
+.fb-hero-actions .shader-progress {
+  min-width: 220px;
+  color: #f2ece6;
+}
+
+.fb-hero-actions .launch-group .btn-launch {
+  height: 62px;
+  min-width: 250px;
+  font-size: 30px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.45), 0 0 24px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+.fb-hero-actions .launch-group #launch-more {
+  height: 62px;
+  width: 46px;
+}
+
+.fb-hero-facts {
+  position: relative;
+  padding: 0 24px 18px;
+}
+
+.fb-hero-facts .facts-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+}
+
+.fb-hero-facts .facts-bar[hidden] {
+  display: none;
+}
+
+.fb-hero-facts .fact-item {
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #f2ece6;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.fb-hero-facts .fact-item.clickable:hover {
+  background: rgba(0, 0, 0, 0.65);
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  color: #fff;
+}
+
+.fb-home-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 18px;
+  grid-template-columns: minmax(0, 1.6fr) minmax(250px, 1fr);
+  gap: 16px;
   align-items: start;
 }
 
-.fb-play-grid.is-setup {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.fb-side {
+.fb-card > summary {
   display: flex;
-  flex-direction: column;
-  gap: 18px;
-  position: sticky;
-  top: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+  list-style: none;
 }
 
-.fb-side-preset-name {
-  margin: 12px 0 2px;
-  font-family: var(--font-display);
-  font-size: 30px;
-  font-weight: 800;
-  letter-spacing: 0.03em;
-  line-height: 1.05;
-  text-transform: uppercase;
-  color: var(--accent);
+.fb-card > summary::-webkit-details-marker {
+  display: none;
+}
+
+.fb-card > summary::after {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border-inline-end: 2px solid var(--fg-muted);
+  border-bottom: 2px solid var(--fg-muted);
+  transform: rotate(45deg);
+  margin-inline-end: 4px;
+}
+
+.fb-card[open] > summary::after {
+  transform: rotate(-135deg);
+}
+
+.fb-summary-hint {
+  margin-inline-start: auto;
+  font-size: 12px;
+  color: var(--fg-subtle);
+}
+
+.fb-card[open] .fb-summary-hint {
+  display: none;
+}
+
+.fb-home-log {
+  margin: 12px 0 0;
+  height: 210px;
+  overflow: auto;
+  padding: 10px 12px;
+  border-radius: var(--r-in);
+  background: var(--bg);
+  border: 1px solid var(--fb-card-line);
+  color: var(--fg-muted);
+  font: 500 11.5px/1.5 var(--font-mono, Consolas, monospace);
+  white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
-:root[lang="ru"] .fb-side-preset-name,
-html[dir="rtl"] .fb-side-preset-name {
-  font-size: 22px;
-  text-transform: none;
+.fb-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
 }
 
-.fb-side-preset-desc {
-  margin: 4px 0 0;
-  font-size: 12.5px;
-  color: var(--fg-muted);
-}
-
-.fb-side-preset-meta {
-  margin: 10px 0 0;
-}
-
-.fb-side-preset-meta span {
-  display: inline-block;
-  padding: 3px 9px;
-  border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--fb-red) 50%, transparent);
-  color: var(--fg);
-  font-size: 11.5px;
-  font-weight: 650;
-}
-
-.fb-news ul {
-  margin: 10px 0 0;
-  padding: 0;
-  list-style: none;
+.fb-specs {
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  margin: 10px 0 0;
 }
 
-.fb-news li {
-  position: relative;
-  padding-inline-start: 16px;
+.fb-spec {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--fb-card-line);
   font-size: 12.5px;
-  line-height: 1.45;
+}
+
+.fb-spec:last-child {
+  border-bottom: 0;
+}
+
+.fb-spec dt {
   color: var(--fg-muted);
 }
 
-.fb-news li::before {
-  content: "";
-  position: absolute;
-  inset-inline-start: 0;
-  top: 0.5em;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--fb-red);
-  box-shadow: 0 0 8px var(--fb-glow);
+.fb-spec dd {
+  margin: 0;
+  font-weight: 650;
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+
+.fb-more-card .quick-card {
+  margin-top: 12px;
+  border: 0;
+  background: transparent;
+  padding: 0;
+}
+
+/* Files */
+.fb-files-saves {
+  margin: 10px 0 -4px;
+}
+
+/* About */
+.fb-about {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.fb-about-card {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  padding: 22px 24px;
+  background:
+    radial-gradient(60% 120% at 0% 50%, color-mix(in srgb, var(--fb-red) 25%, transparent), transparent 70%),
+    var(--fb-card);
+}
+
+.fb-about-logo {
+  flex: none;
+  width: 96px;
+  height: 96px;
+}
+
+.fb-about-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 36px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
 }
 
 @media (max-width: 900px) {
-  .fb-play-grid {
+  .fb-home-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .fb-side {
-    position: static;
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  .shell.fb-shell {
+    grid-template-columns: 184px minmax(0, 1fr);
   }
 
-  .canvas.is-play .fb-hero-logo {
-    width: 84px;
-    height: 84px;
+  .fb-brand-logo {
+    width: 80px;
+    height: 80px;
   }
 }
 
@@ -921,32 +1125,22 @@ html[dir="rtl"] .settings-group h2,
  * Short windows
  * ------------------------------------------------------------------------ */
 
-@media (max-height: 600px) {
-  :root {
-    --fb-topbar-height: 50px;
+@media (max-height: 640px) {
+  .fb-brand-logo {
+    width: 70px;
+    height: 70px;
   }
 
-  .canvas.is-play .page-head {
-    padding: 16px 18px;
+  .fb-brand.wordmark {
+    padding-bottom: 12px;
   }
 
-  .canvas.is-play .fb-hero-logo {
-    width: 76px;
-    height: 76px;
-  }
-
-  .app-frame:has(.canvas.is-play) .actionbar {
-    height: 78px;
-  }
-
-  .app-frame:has(.canvas.is-play) .launch-group .btn-launch,
-  .app-frame:has(.canvas.is-play) .launch-group #launch-more {
-    height: 52px;
+  .fb-hero {
+    min-height: 230px;
   }
 }
-
 @media (forced-colors: active) {
-  .fb-topbar .nav-item[aria-selected="true"]::before,
+  .fb-sidebar .nav-item[aria-selected="true"]::before,
   .settings-sections button[aria-selected="true"]::before {
     background: Highlight;
   }

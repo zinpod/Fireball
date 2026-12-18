@@ -82,7 +82,11 @@ class LauncherState {
   logFilter: LogFilter = 'all'
   autoScroll = true
   search = ''
-  settingsTab: SettingsTab = 'graphics'
+  settingsTab: SettingsTab = 'game'
+  /** Fireball: Settings shows the About view instead of a settings section. */
+  fbAbout = false
+  /** Fireball: Home banner from the game folder, keyed by the folder it came from. */
+  fbBanner: { gameDir: string; url: string | null } | undefined = undefined
   changedOnly = false
   paletteOpen = false
   tokensOpen = false

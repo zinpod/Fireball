@@ -755,7 +755,8 @@ export const runtimeHighlights: Record<string, string> = {
 
 /* Crisp 1.5px stroke monochrome SVG icons (100% inline, CSP 'self' compliant) */
 export const icons = {
-  // Fireball logo and top-bar tab icons
+  // Fireball logo and sidebar icons
+  github: `<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>`,
   tabFlame: `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 18c3.3 0 5.5-2.3 5.5-5.4 0-3.6-3-5.6-3.6-9.1-1.9 1.3-3 3.3-2.8 5.4-1.1-.6-1.8-1.7-2-3C5.4 7.5 4.5 9.7 4.5 12.6 4.5 15.7 6.7 18 10 18Z"/><path d="M10 18c-1.4 0-2.4-1-2.4-2.4 0-1.5 1.2-2.4 1.8-3.8.9.7 1.4 1.6 1.4 2.4.5-.3.9-.8 1.1-1.3.4.7.5 1.3.5 2.7 0 1.4-1 2.4-2.4 2.4Z"/></svg>`,
   tabSliders: `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h4M12 5h4M4 10h8M4 15h2M10 15h6"/><circle cx="10" cy="5" r="2"/><circle cx="14" cy="10" r="2"/><circle cx="8" cy="15" r="2"/></svg>`,
   tabDisk: `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3.5h9.5L16.5 6.5V15.5a1 1 0 0 1-1 1H4.5a1 1 0 0 1-1-1V4.5a1 1 0 0 1 .5-1Z"/><path d="M6.5 3.5v4h6v-4M6.5 16.5v-5h7v5"/></svg>`,

@@ -5,6 +5,7 @@ mod budget;
 mod config;
 mod cpu;
 mod diagnostics;
+mod fireball_ui;
 mod first_run;
 mod hardware;
 mod instance;
@@ -524,6 +525,7 @@ const COMMUNITY_LINKS: &[(&str, &str)] = &[
     ("report-issue", diagnostics::ISSUE_URL),
     // Fireball: license and notices for the About entry in Settings.
     ("license", "https://github.com/zinpod/Fireball/blob/main/LICENSE-NOTICES.md"),
+    ("github", "https://github.com/zinpod/Fireball"),
     ("larpcity-releases", "https://github.com/larpcity/larp/releases"),
     ("nvidia-driver", "https://www.nvidia.com/en-us/geforce/drivers/"),
 ];
@@ -745,6 +747,8 @@ fn main() {
             stop_process,
             diagnostics::build_diagnostics,
             diagnostics::save_report,
+            fireball_ui::game_banner,
+            fireball_ui::open_install_folder,
             runtime_status,
             runtimes::open_runtime_folder,
             first_run::resolve_game_path,

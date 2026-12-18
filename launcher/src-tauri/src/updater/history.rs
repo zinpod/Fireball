@@ -48,6 +48,10 @@ fn fetch<T: DeserializeOwned>(source: Source, suffix: &str) -> Result<T> {
     let response = request
         .send()
         .with_context(|| format!("Checking {name} for releases"))?;
+    // Fireball: no published (stable) release yet is not an error.
+    if response.status() == reqwest::StatusCode::NOT_FOUND {
+        return Err(super::NoReleases.into());
+    }
     ensure!(
         response.status().is_success(),
         "{name} returned HTTP {}",

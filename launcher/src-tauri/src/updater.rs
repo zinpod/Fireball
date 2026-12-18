@@ -308,10 +308,41 @@ fn append_suffix(path: &Path, suffix: &str) -> PathBuf {
 }
 
 /// The latest release, from GitHub or, when GitHub fails, from the mirror.
+/// GitHub answered 404: the repository has no published stable release yet.
+#[derive(Debug)]
+pub(crate) struct NoReleases;
+
+impl std::fmt::Display for NoReleases {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("No Fireball release has been published yet")
+    }
+}
+
+impl std::error::Error for NoReleases {}
+
+/// Nothing newer to install: the result when no release is published yet.
+fn up_to_date() -> UpdateInfo {
+    UpdateInfo {
+        current_version: CURRENT_VERSION.to_owned(),
+        latest_version: CURRENT_VERSION.to_owned(),
+        update_available: false,
+        release_name: format!("v{CURRENT_VERSION}"),
+        release_url: Source::GitHub.page(),
+        notes: String::new(),
+        asset_url: None,
+        asset_size: None,
+        checksums_url: None,
+        source: Source::GitHub.name().to_owned(),
+    }
+}
+
 pub fn check() -> Result<UpdateInfo> {
     match check_source(Source::GitHub) {
         Ok(info) => Ok(info),
-        Err(github) if !MIRROR_ENABLED => Err(github.context("Could not check for updates on GitHub")),
+        Err(github) if github.is::<NoReleases>() => Ok(up_to_date()),
+        Err(github) if !MIRROR_ENABLED => Err(github.context(
+            "Could not check for updates right now. Check your internet connection and try again",
+        )),
         Err(github) => check_source(Source::Mirror).map_err(|mirror| {
             anyhow!("Could not check for updates. GitHub: {github:#}. git.gtahub.st: {mirror:#}")
         }),
