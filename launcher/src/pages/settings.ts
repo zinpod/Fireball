@@ -119,6 +119,7 @@ function renderAbout(): string {
       <h2 class="section-title">${tx('Help and license')}</h2>
       <div class="fb-card-actions">
         <button type="button" class="btn sm" data-action="open-link" data-link="github">${icons.github}<span>${tx('Fireball on GitHub')}</span></button>
+        <button type="button" class="btn sm" data-action="open-link" data-link="discord">${icons.chat}<span>${tx('Discord support')}</span></button>
         <button type="button" class="btn sm" data-action="report-issue">${tx('Report issue')}</button>
         <button type="button" class="btn sm" data-action="save-report">${icons.download}<span>${tx('Save report')}</span></button>
         <button type="button" class="btn sm" data-action="open-link" data-link="license">${tx('View license')}</button>

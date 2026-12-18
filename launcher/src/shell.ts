@@ -794,6 +794,9 @@ function mountShell(): void {
             <button type="button" class="fb-github" data-action="open-link" data-link="github" title="${tx('Fireball on GitHub')}">
               ${icons.github}<span>${tx('Fireball on GitHub')}</span>
             </button>
+            <button type="button" class="fb-github" data-action="open-link" data-link="discord" title="${tx('Discord support')}">
+              ${icons.chat}<span>${tx('Discord support')}</span>
+            </button>
           </div>
         </aside>
 

@@ -526,6 +526,8 @@ const COMMUNITY_LINKS: &[(&str, &str)] = &[
     // Fireball: license and notices for the About entry in Settings.
     ("license", "https://github.com/zinpod/Fireball/blob/main/LICENSE-NOTICES.md"),
     ("github", "https://github.com/zinpod/Fireball"),
+    // Fireball: the official Discord support server.
+    ("discord", "https://discord.gg/KvUDjP8DKW"),
     ("larpcity-releases", "https://github.com/larpcity/larp/releases"),
     ("nvidia-driver", "https://www.nvidia.com/en-us/geforce/drivers/"),
 ];
