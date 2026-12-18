@@ -523,7 +523,7 @@ const COMMUNITY_LINKS: &[(&str, &str)] = &[
     ("releases", "https://github.com/zinpod/Fireball/releases"),
     ("report-issue", diagnostics::ISSUE_URL),
     // Fireball: license and notices for the About entry in Settings.
-    ("license", "https://github.com/zinpod/Fireball/blob/fireball/LICENSE-NOTICES.md"),
+    ("license", "https://github.com/zinpod/Fireball/blob/main/LICENSE-NOTICES.md"),
     ("larpcity-releases", "https://github.com/larpcity/larp/releases"),
     ("nvidia-driver", "https://www.nvidia.com/en-us/geforce/drivers/"),
 ];
