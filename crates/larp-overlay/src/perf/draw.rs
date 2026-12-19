@@ -1,5 +1,5 @@
 use super::layout::{Block, COLUMN_GAP, LABEL, Layout, PAD, POOL_GAP, POOL_LABEL_X, ROW, TITLE, VALUE, gb, pool_rows};
-use super::{FrameGeneration, Lows, Vram, graph};
+use super::{FrameGeneration, Lows, PerfView, Vram, graph};
 use crate::text::{Face, TextStyle, baseline, fit, measure};
 use crate::{Canvas, Picture, Point, Rect, Rgb, Theme, widgets};
 
@@ -17,7 +17,8 @@ impl Layout<'_> {
                     right(&mut canvas, r.right(), y, &version, VALUE, t.muted);
                 }
                 Block::Rate { displayed, real } => rate(&mut canvas, t, r, displayed, real),
-                Block::Resolution(render, fg) => resolution(&mut canvas, t, r, render, fg),
+                Block::Resolution(render, output) => resolution(&mut canvas, t, r, render, output),
+                Block::Pills(view) => pills(&mut canvas, t, r, view),
                 Block::Graph(view) => graph::draw(&mut canvas, t, r, view),
                 Block::Lows(lows) => trio(&mut canvas, t, r, lows),
                 Block::Limiter { heading, tip, urgent } => {
@@ -110,23 +111,42 @@ fn badge(fg: &FrameGeneration) -> String {
     }
 }
 
-fn resolution(c: &mut Canvas, t: &Theme, r: Rect, render: Option<([u32; 2], [u32; 2])>, fg: Option<&FrameGeneration>) {
+fn resolution(c: &mut Canvas, t: &Theme, r: Rect, [w, h]: [u32; 2], [ow, oh]: [u32; 2]) {
     let y = r.center().y;
-    let mut end = r.right();
-    if let Some(fg) = fg {
-        // Fireball: the frame generation badge is an ember pill.
-        const PAD: f32 = 8.0;
-        let width = if render.is_some() { r.width * 0.4 } else { r.width };
-        let text = fit(&badge(fg), VALUE, (width - 2.0 * PAD).max(0.0));
-        let pill = measure(&text, VALUE) + 2.0 * PAD;
-        let height = (r.height - 4.0).clamp(0.0, 22.0);
-        c.rounded(Rect::new(end - pill, y - height / 2.0, pill, height), height / 2.0, t.accent);
-        end = right(c, end - PAD, y, &text, VALUE, t.on_accent) - PAD - 10.0;
+    let from = fit(&format!("{w}×{h}"), VALUE, r.width * 0.5);
+    let x = left(c, r.x, y, &from, VALUE, t.fg);
+    left(c, x, y, &fit(&format!(" to {ow}×{oh}"), LABEL, r.right() - x), LABEL, t.muted);
+}
+
+/// Fireball: the row of pills, from the left: frame generation (ember), then the upscaler and
+/// ray tracing (charcoal with ember text). A pill that does not fit is left out; the first one
+/// shrinks to fit instead.
+fn pills(c: &mut Canvas, t: &Theme, r: Rect, view: &PerfView) {
+    const PAD: f32 = 8.0;
+    const GAP: f32 = 6.0;
+    let y = r.center().y;
+    let height = r.height.clamp(0.0, 22.0);
+    let mut list: Vec<(String, bool)> = Vec::with_capacity(3);
+    if let Some(fg) = &view.frame_generation {
+        list.push((badge(fg), true));
     }
-    if let Some(([w, h], [ow, oh])) = render {
-        let from = fit(&format!("{w}×{h}"), VALUE, (end - r.x) * 0.5);
-        let x = left(c, r.x, y, &from, VALUE, t.fg);
-        left(c, x, y, &fit(&format!(" to {ow}×{oh}"), LABEL, end - x), LABEL, t.muted);
+    if let Some(name) = view.upscaler.as_deref().filter(|n| !n.is_empty()) {
+        list.push((name.to_string(), false));
+    }
+    if view.ray_tracing {
+        list.push(("RT".to_string(), false));
+    }
+    let mut x = r.x;
+    for (i, (text, filled)) in list.into_iter().enumerate() {
+        let text = if i == 0 { fit(&text, VALUE, (r.right() - x - 2.0 * PAD).max(0.0)) } else { text };
+        let pill = measure(&text, VALUE) + 2.0 * PAD;
+        if text.is_empty() || x + pill > r.right() {
+            break;
+        }
+        let (fill, ink) = if filled { (t.accent, t.on_accent) } else { (t.surface, t.accent) };
+        c.rounded(Rect::new(x, y - height / 2.0, pill, height), height / 2.0, fill);
+        left(c, x + PAD, y, &text, VALUE, ink);
+        x += pill + GAP;
     }
 }
 

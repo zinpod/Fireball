@@ -1,6 +1,6 @@
 import { requiredSetupFailure, syncRunnerControls } from './runner-settings'
 import { actionbar, requestPlayAfterFocus, updateActionbar, updateTopbarLiveChip } from './actionbar'
-import { applyGraphicsPreset } from './graphics-presets'
+import { applyGraphicsPreset, applySafeSettings } from './graphics-presets'
 import { handleFitAction } from './vram-fit'
 import { setPlayWhenDone } from './preparation'
 import { checkForUpdates, dismissUpdate, drawUpdateUi, guardRepeat, showPreviousVersions, showUpdate, updateLocksClose, updateMenu } from './updates'
@@ -561,6 +561,12 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
     case 'prepare-play':
       if (!state.ready || isBusyProcess()) return
       await launchProcess('shaders', true)
+      break
+    case 'safe-start':
+      if (!state.ready || isBusyProcess()) return
+      setNotice()
+      await applySafeSettings()
+      await launchProcess('play')
       break
     case 'hero-play':
     case 'topbar-launch':

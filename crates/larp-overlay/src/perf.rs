@@ -25,6 +25,10 @@ pub struct PerfView {
     /// The size rendered at and the size put out.
     pub render: Option<([u32; 2], [u32; 2])>,
     pub lows: Option<Lows>,
+    /// Fireball: the upscaler at work ("DLSS", "FSR", "XeSS"), for its pill.
+    pub upscaler: Option<String>,
+    /// Fireball: the title's rays run on hardware ray tracing, for the RT pill.
+    pub ray_tracing: bool,
     /// In the compact panel only memory problems are handed over.
     pub limiter: Option<Limiter>,
     /// Everything else; `None` draws the compact panel.
@@ -126,7 +130,8 @@ mod tests {
         assert_eq!(v.size(), Size::new(280.0, 119.0));
         check_size(&v, 1.23);
         v.frame_generation = Some(FrameGeneration { backend: "DLSS".into(), ratio: 2.0, fps: 124.0 });
-        assert_eq!(v.size(), Size::new(280.0, 119.0));
+        // Fireball: frame generation adds the row of pills.
+        assert_eq!(v.size(), Size::new(280.0, 149.0));
         v.limiter = Some(Limiter {
             headline: "VRAM nearly full".into(), figure: None, tip: Some("Lower texture quality".into()), urgent: true,
         });
@@ -164,9 +169,11 @@ mod tests {
                     backend: "DLSS".into(), ratio, fps: 62.0 * ratio,
                 });
                 let layout = Layout::new(&v);
-                assert_eq!(layout.size, Size::new(280.0, 180.0));
+                // Fireball: the row of pills (frame generation) is 30 units tall with its gap.
+                let pills = if ratio > 1.0 { 30.0 } else { 0.0 };
+                assert_eq!(layout.size, Size::new(280.0, 180.0 + pills));
                 let (r, Block::Graph(_)) = layout.blocks.last().unwrap() else { panic!() };
-                assert_eq!((r.x, r.y, r.width, r.height), (0.0, 117.0, 280.0, 63.0));
+                assert_eq!((r.x, r.y, r.width, r.height), (0.0, 117.0 + pills, 280.0, 63.0));
                 let picture = v.draw(&Theme::EMBER, 1.0);
                 assert!(!picture.span(picture.height - 1).contains(&0));
             }
@@ -184,6 +191,26 @@ mod tests {
     }
 
     #[test]
+    fn pills_show_while_they_fit_and_never_crowd_out_the_size() {
+        let mut v = PerfView {
+            version: "0.8.4".into(), fps: Some(58.0),
+            render: Some(([1280, 720], [2560, 1440])),
+            frame_generation: Some(FrameGeneration { backend: "DLSS".into(), ratio: 2.0, fps: 116.0 }),
+            upscaler: Some("DLSS".into()), ray_tracing: true,
+            ..Default::default()
+        };
+        for full in [false, true] {
+            v.full = full.then(Box::default);
+            check_size(&v, 1.0);
+            check_size(&v, 2.0);
+        }
+        // Pills alone still get their row.
+        let only = PerfView { ray_tracing: true, ..Default::default() };
+        assert!(Layout::new(&only).blocks.iter().any(|(_, b)| matches!(b, Block::Pills(_))));
+        assert!(!Layout::new(&PerfView::default()).blocks.iter().any(|(_, b)| matches!(b, Block::Pills(_))));
+    }
+
+    #[test]
     fn generation_without_render_size_keeps_the_badge_and_real_rate() {
         let mut v = PerfView {
             fps: Some(312.0), frame_ms: Some(3.2), frames_ms: vec![3.2; 120],
@@ -193,7 +220,7 @@ mod tests {
         let layout = Layout::new(&v);
         assert!(matches!(layout.blocks.as_slice(), [
             (_, Block::Header(_)), (_, Block::Rate { displayed: 1248.0, real: Some(312.0) }),
-            (_, Block::Resolution(None, Some(_))), (_, Block::Graph(_)),
+            (_, Block::Pills(PerfView { render: None, frame_generation: Some(_), .. })), (_, Block::Graph(_)),
         ]));
         check_size(&v, 11.0 / 13.5);
         v.frame_generation = None;
@@ -215,6 +242,8 @@ mod tests {
             frame_generation: Some(FrameGeneration { backend: long.clone(), ratio: 4.0, fps: 9999.0 }),
             render: Some(([u32::MAX; 2], [u32::MAX; 2])),
             lows: Some(Lows { one_percent_ms: 0.0, tenth_percent_ms: f32::NAN, longest_ms: f32::MAX }),
+            upscaler: Some(long.clone()),
+            ray_tracing: true,
             limiter: Some(Limiter { headline: long.clone(), figure: None, tip: Some(long.clone()), urgent: true }),
             frames_ms: vec![5.0, 5.0, f32::MAX, 500.0, f32::NAN, -1.0, f32::INFINITY],
             full: Some(Box::new(Full {

@@ -1617,5 +1617,7 @@ export default {
   "Fireball needs {0} before it can start. Check your internet connection, then install it in Settings → Tools.": "Fireball needs {0} before it can start. Check your internet connection, then install it in Settings → Tools.",
   "Discord support": "Discord support",
   "Sharpening filter": "シャープ化フィルター",
-  "RCAS looks natural, CAS (DLSS) boosts detail, NIS sharpens edges.": "RCAS は自然な見た目に、CAS（DLSS）は細部を、NIS は輪郭を強調します。"
+  "RCAS looks natural, CAS (DLSS) boosts detail, NIS sharpens edges.": "RCAS は自然な見た目に、CAS（DLSS）は細部を、NIS は輪郭を強調します。",
+  "Start with safe settings": "安全な設定で起動",
+  "Safe settings: frame generation off": "安全な設定: フレーム生成オフ"
 } satisfies Record<string, string>

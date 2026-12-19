@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.4 - F9 pills and safe start after a GPU hang
+
+- F9 shows a row of pills under the render size: frame generation (ember), the upscaler at work (DLSS, FSR or XeSS) and RT when hardware ray tracing is on. A pill that does not fit is left out.
+- After the game stops on a GPU failure (device hung, reset or removed), the launcher offers **Start with safe settings**: frame generation off, Reflex Frame Warp off and the upscaler back to its default, then starts the game. Nothing changes unless you click it. Translated into all 13 languages.
+
 ## 0.8.3 - Faster core, smoother frame generation, new F9/F10
 
 A big core update, on top of everything Fireball already has (low-end mode, pipeline preload, the 8 GB memory fixes). The launcher stays Fireball's. Keep your shader cache: the first launch prepares the changed shaders once.

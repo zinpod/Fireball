@@ -114,6 +114,28 @@ function upscalingPresetLabel(nvidia: boolean, mode = 'quality'): string {
   return nvidia ? t('DLSS Quality + DLSS FG 2× + Reflex + MFG-Unlocker') : t('FSR Quality + FSR FG 2×')
 }
 
+/** Fireball: the settings "Start with safe settings" changes after a GPU failure: frame
+ * generation off, Frame Warp off and the upscaler back to its default. Only those that differ. */
+function safeSettings(): Values {
+  const settings: Values = {}
+  if (settingValue('frame_generation') !== 'off') settings.frame_generation = 'off'
+  if (settingValue('frame_warp') === 'on') settings.frame_warp = 'off'
+  if (settingValue('upscaler') !== 'default') settings.upscaler = 'default'
+  return settings
+}
+
+/** Writes [safeSettings] and waits until they are saved, so the next start uses them. */
+async function applySafeSettings(): Promise<void> {
+  if (state.config.linux?.pins) return
+  for (const [key, value] of Object.entries(safeSettings())) {
+    state.pendingSettingWrites[key] = value
+    if (value === 'default') delete state.values[key]
+    else state.values[key] = value
+  }
+  await flushSettingWrites(t('Safe settings: frame generation off'))
+  views.refreshSettingsViewPreservingFocus()
+}
+
 // The Settings shortcut changes only upscaling and frame generation.
 function applyBestPreset(): void {
   if (state.hardwarePending) return
@@ -122,4 +144,4 @@ function applyBestPreset(): void {
   views.refreshSettingsViewPreservingFocus()
 }
 
-export { applyBestPreset, applyGraphicsPreset, applyPreset, graphicsPresets, matchesPreset, presetOverrides, upscalingPresetLabel }
+export { applyBestPreset, applyGraphicsPreset, applyPreset, applySafeSettings, safeSettings, graphicsPresets, matchesPreset, presetOverrides, upscalingPresetLabel }

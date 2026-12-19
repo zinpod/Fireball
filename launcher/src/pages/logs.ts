@@ -70,7 +70,13 @@ function refineFailureNotice({ kind, message: raw, startupError, total }: Proces
     let text = t('GPU failure (0x{0})', gpuCode.toUpperCase())
     if (reason) text += ' · ' + reason
     if (details) text += '. ' + [t('Settings'), t('Advanced'), t(details.label)].join(' → ') + '. ' + t(details.description)
-    return { text, actions: [{ ...logs, primary: true }] }
+    // Fireball: after a GPU failure in play, offer one click to start again with frame generation,
+    // Frame Warp and the upscaler back at safe values. Nothing changes until it is clicked.
+    const risky = kind === 'play' && !state.config.linux?.pins && (settingValue('frame_generation') !== 'off' ||
+      settingValue('frame_warp') === 'on' || settingValue('upscaler') !== 'default')
+    return risky
+      ? { text, actions: [{ label: 'Start with safe settings', action: 'safe-start', primary: true }, logs] }
+      : { text, actions: [{ ...logs, primary: true }] }
   }
   const missingFixes = state.setupChecks.filter(isBulkSetupFix)
   const warnings = state.setupChecks.filter(c => (c.status === 'bad' || c.status === 'warn') && !c.fix)

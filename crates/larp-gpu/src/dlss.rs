@@ -371,6 +371,11 @@ fn selection() -> u64 {
     }
 }
 
+/// Fireball: the upscaler's short name for the F9 pill, while one answers.
+pub(crate) fn upscaler_name() -> Option<&'static str> {
+    on().then(|| name(upscaler()))
+}
+
 /// DLSS or FSR answers as the title was last told, or as asked before it
 /// was told anything (for the settings menu).
 pub(crate) fn on() -> bool {

@@ -1,4 +1,4 @@
-use super::{Cpu, FrameGeneration, FrameWarp, Full, Lows, PerfView, Pipelines, Vram};
+use super::{Cpu, FrameWarp, Full, Lows, PerfView, Pipelines, Vram};
 use crate::text::{self, Face, TextStyle};
 use crate::{Pool, Rect, Size, count};
 
@@ -36,7 +36,9 @@ pub(super) struct Layout<'a> {
 pub(super) enum Block<'a> {
     Header(&'a str),
     Rate { displayed: f32, real: Option<f32> },
-    Resolution(Option<([u32; 2], [u32; 2])>, Option<&'a FrameGeneration>),
+    Resolution([u32; 2], [u32; 2]),
+    /// Fireball: frame generation, upscaler and ray tracing pills.
+    Pills(&'a PerfView),
     Graph(&'a PerfView),
     Lows(Lows),
     Limiter { heading: Vec<String>, tip: Vec<String>, urgent: bool },
@@ -56,8 +58,11 @@ impl<'a> Layout<'a> {
         if let Some(displayed) = fg.map(|f| f.fps).or(view.fps) {
             layout.push(8.0, 40.0, Block::Rate { displayed, real: fg.and(view.fps) });
         }
-        if view.render.is_some() || fg.is_some() {
-            layout.push(9.0, ROW, Block::Resolution(view.render, fg));
+        if let Some((render, output)) = view.render {
+            layout.push(9.0, ROW, Block::Resolution(render, output));
+        }
+        if fg.is_some() || view.upscaler.as_deref().is_some_and(|n| !n.is_empty()) || view.ray_tracing {
+            layout.push(8.0, 22.0, Block::Pills(view));
         }
         if full.is_some() {
             if !view.frames_ms.is_empty() {

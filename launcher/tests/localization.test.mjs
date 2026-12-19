@@ -779,11 +779,20 @@ test('GPU removal preserves the verified reason and reserves memory advice for V
       const { text, actions } = notice(prefix + reason + '.')
       assert.ok(text.includes(t('GPU failure (0x{0})', '887A0005')) && text.includes(reason), code)
       assert.ok(text.includes(t(details.label)) && text.includes(t(details.description)), code)
-      assert.equal(actions.length, 1)
-      assert.equal(actions[0].action, 'open-logs')
-      assert.equal(actions[0].primary, true)
+      // Fireball: frame generation may be on (default), so safe start leads and logs follow.
+      assert.equal(JSON.stringify(actions.map(a => [a.action, !!a.primary])), '[["safe-start",true],["open-logs",false]]')
+      if (code !== 'en') assert.notEqual(t(actions[0].label), actions[0].label, code)
     }
   }
+  // Already safe, pinned on Linux, or not a play run: only the logs.
+  const safe = { frame_generation: 'off', frame_warp: 'off', upscaler: 'default' }
+  state.settingValue = key => safe[key] ?? 'default'
+  assert.equal(notice(prefix + hung + '.').actions.map(a => a.action).join(), 'open-logs')
+  state.settingValue = () => 'default'
+  state.config.linux = { pins: {} }
+  assert.equal(notice(prefix + hung + '.').actions.map(a => a.action).join(), 'open-logs')
+  delete state.config.linux
+  assert.equal(notice(prefix + hung + '.', 'shaders').actions.map(a => a.action).join(), 'open-logs')
   await setLanguage('en', null)
   state.config.launch.gpuCrashDiagnostics = true
   for (const suffix of ['Check the driver and see launcher.log for details.', 'debug layer: ' + hung + '.',
