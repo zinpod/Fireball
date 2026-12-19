@@ -6,6 +6,7 @@
 
 <p align="center">
   <a href="https://github.com/zinpod/Fireball/releases/latest"><b>Download the latest build</b></a> ·
+  <a href="https://zinpod.github.io/Fireball/"><b>Website and settings guide</b></a> ·
   <a href="https://discord.gg/KvUDjP8DKW"><b>Discord</b></a> ·
   <a href="CHANGELOG.md"><b>What's new</b></a>
 </p>
