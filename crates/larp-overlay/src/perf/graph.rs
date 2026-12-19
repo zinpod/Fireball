@@ -98,7 +98,9 @@ pub(super) fn spark(c: &mut Canvas, t: &Theme, r: Rect, view: &PerfView) {
     const DOT: f32 = 3.2;
     const GLOW: f32 = 6.5;
     c.surface(r, 12.0, t.panel);
-    let plot = Rect::new(r.x + 8.0, r.y + 9.0, r.width - 16.0, r.height - 15.0);
+    // The full card keeps its axis labels in a gutter at the left, clear of the trace.
+    let gutter = if view.full.is_some() { crate::text::measure("60 fps", STYLE) + 8.0 } else { 0.0 };
+    let plot = Rect::new(r.x + 8.0 + gutter, r.y + 9.0, r.width - 16.0 - gutter, r.height - 15.0);
     let (samples, threshold) = trace(&view.frames_ms, plot.width);
     let longest = samples.iter().copied().fold(0.0, f32::max);
     // Keep ordinary frames readable even when a loading stall hits the ceiling.
@@ -108,7 +110,7 @@ pub(super) fn spark(c: &mut Canvas, t: &Theme, r: Rect, view: &PerfView) {
         for (time, label) in [(16.7, "60 fps"), (33.3, "30 fps")] {
             let y = y(time);
             c.fill(Rect::new(plot.x, y - 0.5, plot.width, 1.0), t.line);
-            left(c, plot.x + 4.0, y - 7.0, label, STYLE, t.subtle);
+            left(c, r.x + 8.0, y, label, STYLE, t.subtle);
         }
     }
     if samples.len() < 2 {
@@ -167,7 +169,8 @@ mod tests {
             let rows = |x: std::ops::Range<usize>| picture.pixels.chunks_exact(288)
                 .filter(|row| row[x.clone()].contains(&dot)).count();
             // Both dots are drawn whole, and nothing spills past the well.
-            assert!(rows(20..30) >= 5 && rows(258..268) >= 5);
+            let first = if full { 20 + (crate::text::measure("60 fps", STYLE) + 8.0) as usize } else { 20 };
+            assert!(rows(first..first + 12) >= 5 && rows(258..268) >= 5);
             assert_eq!(rows(0..16) + rows(272..288), 0);
         }
     }

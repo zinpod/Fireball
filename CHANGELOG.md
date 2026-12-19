@@ -2,7 +2,7 @@
 
 ## 0.8.4 - New F9 and F10 layout, safe start after a GPU hang
 
-- New Fireball F9 card: a status chip (Smooth, hitches or Stutter), the frame rate in a bubble with the real rate under it, pills for frame generation, the upscaler (DLSS, FSR or XeSS) and RT, the frame-time graph in a rounded well with a dot on each hitch, GPU / CPU / 1% low, the VRAM bar, and the render size and version at the foot. The full card groups Frames, Load, Memory, Reflex Frame Warp and Pipelines under their own headings.
+- New Fireball F9 card: a status chip (Smooth, hitches or Stutter), the frame rate in a bubble with the real rate under it, pills for frame generation ("FG 2x"), the upscaler with its mode ("DLSS Balanced") and RT, the frame-time graph in a rounded well with a dot on each hitch, GPU / CPU / 1% low, the VRAM bar, and the render size and version at the foot. The full card groups Frames, Load, Memory, Reflex Frame Warp and Pipelines under their own headings.
 - New Fireball F10 layout: pill tabs down a side rail, the page title with an ember underline, and a live FPS and VRAM card at the foot of the rail.
 - After the game stops on a GPU failure (device hung, reset or removed), the launcher offers **Start with safe settings**: frame generation off, Reflex Frame Warp off and the upscaler back to its default, then starts the game. Nothing changes unless you click it. Translated into all 13 languages.
 

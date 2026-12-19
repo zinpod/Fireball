@@ -134,15 +134,30 @@ pub(super) fn low(ms: f32) -> String {
     }
 }
 
-fn badge(fg: &FrameGeneration) -> String {
-    let backend = if fg.backend.is_empty() { "Frame gen" } else { &fg.backend };
+/// Fireball: "FG 2x"; the generator's name leads only when it is not the upscaler ("FSR FG 2x"
+/// beside a DLSS pill).
+fn badge(fg: &FrameGeneration, upscaler: Option<&str>) -> String {
+    let named = !fg.backend.is_empty() && upscaler.is_some_and(|u| !u.eq_ignore_ascii_case(&fg.backend));
+    let name = if named { format!("{} FG", fg.backend) } else { "FG".to_owned() };
     let ratio = fg.ratio;
     let nearest = ratio.round();
     if (nearest - 0.15..=nearest + 0.15).contains(&ratio) {
-        format!("{backend} {nearest:.0}x")
+        format!("{name} {nearest:.0}x")
     } else {
-        format!("{backend} {ratio:.1}x")
+        format!("{name} {ratio:.1}x")
     }
+}
+
+/// Fireball: the upscaler's mode from the render scale (per axis), when it is a standard one.
+fn mode(render: Option<([u32; 2], [u32; 2])>) -> Option<&'static str> {
+    let ([w, h], [ow, oh]) = render?;
+    if ow == 0 || oh == 0 {
+        return None;
+    }
+    let scale = (w as f32 / ow as f32 + h as f32 / oh as f32) / 2.0;
+    [(1.0 / 3.0, "Ultra Perf."), (0.5, "Performance"), (0.58, "Balanced"), (2.0 / 3.0, "Quality"),
+        (0.77, "Ultra Quality"), (1.0, "Native")]
+        .into_iter().find(|(s, _)| (scale - s).abs() <= 0.02).map(|(_, name)| name)
 }
 
 /// Fireball: the row of pills, from the left: frame generation (ember), then the upscaler and
@@ -154,11 +169,13 @@ fn pills(c: &mut Canvas, t: &Theme, r: Rect, view: &PerfView) {
     let y = r.center().y;
     let height = r.height.clamp(0.0, 22.0);
     let mut list: Vec<(String, bool)> = Vec::with_capacity(3);
+    let upscaler = view.upscaler.as_deref().filter(|n| !n.is_empty());
     if let Some(fg) = &view.frame_generation {
-        list.push((badge(fg), true));
+        list.push((badge(fg, upscaler), true));
     }
-    if let Some(name) = view.upscaler.as_deref().filter(|n| !n.is_empty()) {
-        list.push((name.to_string(), false));
+    if let Some(name) = upscaler {
+        let text = mode(view.render).map_or_else(|| name.to_owned(), |mode| format!("{name} {mode}"));
+        list.push((text, false));
     }
     if view.ray_tracing {
         list.push(("RT".to_string(), false));
@@ -254,13 +271,26 @@ mod tests {
 
     #[test]
     fn generation_badge_snaps_near_whole_multipliers() {
-        let badge_for = |backend: &str, ratio| badge(&FrameGeneration { backend: backend.into(), ratio, fps: 124.0 });
+        let badge_for = |backend: &str, ratio, up| badge(&FrameGeneration { backend: backend.into(), ratio, fps: 124.0 }, up);
         for ratio in [1.85, 2.0, 2.15] {
-            assert_eq!(badge_for("DLSS", ratio), "DLSS 2x");
+            assert_eq!(badge_for("DLSS", ratio, Some("DLSS")), "FG 2x");
         }
-        assert_eq!(badge_for("FSR", 3.0), "FSR 3x");
-        assert_eq!(badge_for("DLSS", 3.99), "DLSS 4x");
-        assert_eq!(badge_for("XeSS", 1.6), "XeSS 1.6x");
-        assert_eq!(badge_for("", 2.0), "Frame gen 2x");
+        assert_eq!(badge_for("FSR", 3.0, Some("DLSS")), "FSR FG 3x");
+        assert_eq!(badge_for("DLSS", 3.99, None), "FG 4x");
+        assert_eq!(badge_for("XeSS", 1.6, Some("XeSS")), "FG 1.6x");
+        assert_eq!(badge_for("", 2.0, Some("FSR")), "FG 2x");
+    }
+
+    #[test]
+    fn upscaler_mode_follows_the_render_scale() {
+        let at = |w, h| mode(Some(([w, h], [2560, 1440])));
+        assert_eq!(at(1280, 720), Some("Performance"));
+        assert_eq!(at(1485, 835), Some("Balanced"));
+        assert_eq!(at(1707, 960), Some("Quality"));
+        assert_eq!(at(2560, 1440), Some("Native"));
+        assert_eq!(at(853, 480), Some("Ultra Perf."));
+        assert_eq!(at(2000, 1200), None);
+        assert_eq!(mode(Some(([1, 1], [0, 0]))), None);
+        assert_eq!(mode(None), None);
     }
 }
