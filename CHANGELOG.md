@@ -1,15 +1,15 @@
 # Changelog
 
-## 0.8.3 - Fireball on the VODKA 0.8.0 core
+## 0.8.3 - Faster core, smoother frame generation, new F9/F10
 
-Fireball's core now includes the runtime work of VODKA v0.8.0 (https://github.com/skuza-oss/vodka/releases/tag/v0.8.0) by skuza and its contributors, on top of everything Fireball adds (low-end mode, pipeline preload, the 8 GB memory fixes). The launcher stays Fireball's. Keep your shader cache: the first launch prepares the changed shaders once.
+A big core update, on top of everything Fireball already has (low-end mode, pipeline preload, the 8 GB memory fixes). The launcher stays Fireball's. Keep your shader cache: the first launch prepares the changed shaders once.
 
 - CPU: command recording and list closing on worker threads, parallel lighting and post-processing splits, fewer lock stalls in descriptor tables, faster texture and streaming paths, and Reflex pausing when the game is CPU-bound.
 - Frame generation and Reflex pacing: Streamline Reflex follows NVIDIA's SDK more closely, Reflex sleeps stop when Reflex is off, and frame pacing deadlines recover after a missed wait. F10 says when the chosen frame generation cannot run.
 - Memory on 8 GB cards: smaller allocations on tight budgets, faster recovery from video memory pressure, and idle sharpening textures are released.
 - Fixes: dark or smeared reflections on NVIDIA, black squares in sunlight, distant streetlamp light, the draw-record pool crash, AMD RDNA 4 ray tracing hangs, and black terrain on AMD.
 - New sharpening option: NVIDIA Image Scaling (NIS).
-- New F9 and F10 overlays from VODKA 0.8.0 (translucent, mouse-friendly, opacity and size settings), in Fireball's colours and name. The in-game font is now Archivo.
+- New F9 and F10 overlays (translucent, mouse-friendly, opacity and size settings), in Fireball's colours and name. The in-game font is now Archivo.
 
 ## 0.8.2 - Fireball
 

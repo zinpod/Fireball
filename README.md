@@ -102,10 +102,8 @@ These are starting points. Use F9 to see whether your card or your CPU is the li
 
 Do not attach game files or saves.
 
-## License and credits
+## License
 
-Fireball is licensed under GPL-3.0-or-later. See [LICENSE](LICENSE) and [LICENSE-NOTICES.md](LICENSE-NOTICES.md).
-
-Fireball is a fork of [VODKA](https://github.com/skuza-oss/vodka) by skuza, and 0.8.3 includes the runtime changes of VODKA v0.8.0 by skuza and its contributors. Third-party notices are in [LICENSE-NOTICES.md](LICENSE-NOTICES.md).
+GPL-3.0-or-later. See [LICENSE](LICENSE) and [LICENSE-NOTICES.md](LICENSE-NOTICES.md).
 
 Technical details, settings and build instructions: [docs/technical-guide.md](docs/technical-guide.md).
