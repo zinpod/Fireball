@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.2 - Fireball
+
+- On 8 GB cards, after a graphics settings change, the old copy of the game's render memory (about 1.4 GB) no longer competes with the game for room on the card while Fireball waits to let it go: it is put last in line, so Windows moves it off the card first instead of the game's textures. This should stop the drop to about 13 fps after a settings change. The memory itself is still freed at the same moment as before.
+- The report line for that memory now also names what in Fireball still holds it, so the next build can free it sooner.
+
 ## 0.8.1 - Fireball
 
 - On some 8 GB cards, changing certain graphics settings in game (such as the upscaler mode or Mirror quality) can leave the old copy of the game's render memory on the card, so video memory nearly doubles and the frame rate drops until the game is restarted. This build adds a line to the report that names what still holds the old memory, so the next build (0.8.2) can unload it. Nothing else changes.

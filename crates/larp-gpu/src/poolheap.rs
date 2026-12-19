@@ -84,7 +84,7 @@ use std::sync::{Arc, Mutex};
 use windows::Win32::Graphics::Direct3D12::{
     D3D12_FEATURE_D3D12_OPTIONS, D3D12_FEATURE_DATA_D3D12_OPTIONS, D3D12_HEAP_DESC, D3D12_HEAP_FLAG_ALLOW_ONLY_BUFFERS,
     D3D12_HEAP_FLAG_ALLOW_ONLY_NON_RT_DS_TEXTURES, D3D12_HEAP_FLAG_ALLOW_ONLY_RT_DS_TEXTURES, D3D12_HEAP_FLAG_NONE,
-    D3D12_HEAP_FLAGS, D3D12_HEAP_PROPERTIES, D3D12_HEAP_TYPE_DEFAULT, D3D12_RESIDENCY_PRIORITY_HIGH, D3D12_RESOURCE_DESC,
+    D3D12_HEAP_FLAGS, D3D12_HEAP_PROPERTIES, D3D12_HEAP_TYPE_DEFAULT, D3D12_RESIDENCY_PRIORITY_HIGH, D3D12_RESIDENCY_PRIORITY_MINIMUM, D3D12_RESOURCE_DESC,
     D3D12_RESOURCE_DIMENSION_BUFFER, D3D12_RESOURCE_DIMENSION_TEXTURE3D, D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL,
     D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET, D3D12_RESOURCE_HEAP_TIER_2, D3D12_TEXTURE_LAYOUT_64KB_UNDEFINED_SWIZZLE,
     D3D12_TILE_MAPPING_FLAG_NONE, D3D12_TILE_REGION_SIZE, D3D12_TILED_RESOURCE_COORDINATE,
@@ -232,9 +232,50 @@ impl State {
             }
             self.reset.enqueue(layout.released.drain(), frame);
             self.watch.retire(&layout, crate::host::now_ms());
+            demote(&layout.heaps);
             retired.push(layout);
         }
     }
+}
+
+/// Fireball: a retired layout's heaps go from HIGH (as laid out) to the
+/// lowest residency priority. The title has let go of the layout; what
+/// still holds a heap (a list not yet run, a staged view, a slot not yet
+/// made null) holds it for safety, and the heap goes when the last hold
+/// does. Until then, on a card short of memory, Windows moves the dead
+/// heap out of the card first, not the live layout's or the textures it
+/// streams (with both layouts at HIGH, an 8 GB card went from about 28 to
+/// 13 fps until the old one went). A priority is only a hint: whatever
+/// the GPU still reads is brought back first, so nothing it reads goes.
+/// `LARP_ALIAS_RETIRED_LOW=0` keeps them at HIGH.
+fn demote(heaps: &[ID3D12Heap]) {
+    if heaps.is_empty() || !retired_low() {
+        return;
+    }
+    let Some(host) = crate::host::host() else { return };
+    let Ok(dev1) = host.device.cast::<ID3D12Device1>() else { return };
+    let objects: Vec<Option<ID3D12Pageable>> = heaps.iter().map(|h| h.cast::<ID3D12Pageable>().ok()).collect();
+    if objects.iter().any(Option::is_none) {
+        return;
+    }
+    let priorities = vec![D3D12_RESIDENCY_PRIORITY_MINIMUM; objects.len()];
+    // SAFETY: live heaps as pageables, one priority each.
+    let _ = unsafe { dev1.SetResidencyPriority(objects.len() as u32, objects.as_ptr(), priorities.as_ptr()) };
+    COUNT_DEMOTED.fetch_add(heaps.len() as u64, Relaxed);
+}
+
+/// Fireball: retired heaps put at the lowest priority ([`demote`]).
+static COUNT_DEMOTED: AtomicU64 = AtomicU64::new(0);
+
+/// Whether [`demote`] is on (`LARP_ALIAS_RETIRED_LOW`: unset or anything
+/// but `0`).
+fn retired_low() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| retired_low_from(std::env::var_os("LARP_ALIAS_RETIRED_LOW").as_deref()))
+}
+
+fn retired_low_from(v: Option<&std::ffi::OsStr>) -> bool {
+    v.is_none_or(|v| v.to_str().map(str::trim) != Some("0"))
 }
 
 /// Keys from retired layouts only. As in slotfree, allow three submit
@@ -279,7 +320,20 @@ pub(crate) fn reset_views() -> Option<HashSet<u64>> {
     let mut g = state();
     let keys = g.as_mut()?.reset.take(crate::frame::current(), crate::host::submissions())?;
     RESET_AFTER.store(0, Release);
+    RESETS[0].fetch_add(1, Relaxed);
+    RESETS[1].fetch_add(keys.len() as u64, Relaxed);
     Some(keys)
+}
+
+/// Fireball: the resets of stale views run ([`reset_views`]), the keys
+/// they took, the keys given back to wait again ([`retry_views`]) and the
+/// slots made null (`crate::descriptor::unmake_reset_views`), for the watch
+/// line. Counts only.
+static RESETS: [AtomicU64; 4] = [const { AtomicU64::new(0) }; 4];
+
+/// Fireball: `n` slots were made null by a reset of stale views.
+pub(crate) fn reset_cleared(n: u32) {
+    RESETS[3].fetch_add(u64::from(n), Relaxed);
 }
 
 /// Called only after releasing every heap's slot locks.
@@ -287,6 +341,7 @@ pub(crate) fn retry_views(keys: HashSet<u64>) {
     if keys.is_empty() {
         return;
     }
+    RESETS[2].fetch_add(keys.len() as u64, Relaxed);
     let mut g = state();
     let s = g.get_or_insert_with(State::default);
     s.reset.enqueue(keys, crate::frame::current());
@@ -297,11 +352,15 @@ pub(crate) fn retry_views(keys: HashSet<u64>) {
 /// regions, so only observed cuts and new placements can retire layouts.
 pub(crate) fn trim_layouts() {
     let mut retired = Vec::new();
+    // Fireball: the staged views' order of lists, read before STATE is
+    // taken (its lock is never taken under STATE).
+    let lists = crate::descriptor::stage::order_now();
     let mut g = state();
     let Some(s) = g.as_mut() else { return };
     // Fireball: say which retired layouts still hold card memory, before
     // the early return (there may be no live layout at all then).
-    s.watch.report(&s.late, crate::host::now_ms());
+    let others = Others { lists, reset_waiting: s.reset.keys.len(), resets: std::array::from_fn(|i| RESETS[i].load(Relaxed)) };
+    s.watch.report(&s.late, &others, crate::host::now_ms());
     if s.layouts.is_empty() && s.refused.is_empty() {
         return;
     }
@@ -345,11 +404,26 @@ struct Alive {
     heaps: std::sync::atomic::AtomicU32,
 }
 
+/// Fireball: what else may hold a retired layout's host copies, for the
+/// watch line: the staged views' order of lists (ended views waiting, live
+/// lists, the oldest live list's age in lists:
+/// `crate::descriptor::stage::order_now`), the stale view keys waiting for
+/// a reset, and the [`RESETS`] counts.
+#[derive(Default)]
+struct Others {
+    lists: (usize, usize, u64),
+    reset_waiting: usize,
+    resets: [u64; 4],
+}
+
 /// A retired layout watched until its heaps are gone.
 struct Watched {
     alive: Arc<Alive>,
     /// The host descriptions of its places, by address.
     places: Vec<(usize, D3D12_RESOURCE_DESC)>,
+    /// Its heaps, as keys of [`COPIES`] only (never dereferenced): each is
+    /// alive while it is watched.
+    heaps: Vec<usize>,
     next_ms: u64,
 }
 
@@ -395,7 +469,8 @@ impl Watch {
             return;
         }
         let places = layout.places.iter().map(|(&a, p)| (a, p.desc)).collect();
-        self.add(Watched { alive, places, next_ms: now + WATCH_FIRST });
+        let heaps = layout.heaps.iter().map(|h| h.as_raw() as usize).collect();
+        self.add(Watched { alive, places, heaps, next_ms: now + WATCH_FIRST });
     }
 
     fn add(&mut self, w: Watched) {
@@ -406,17 +481,19 @@ impl Watch {
     }
 
     /// Lines for the watched layouts due at `now`; drops those let go.
-    fn report(&mut self, late: &HashMap<(usize, usize), u64>, now: u64) {
+    fn report(&mut self, late: &HashMap<(usize, usize), u64>, others: &Others, now: u64) {
         self.watched.retain(|w| w.alive.heaps.load(Acquire) != 0);
         for w in &mut self.watched {
             if !w.due(now) {
                 continue;
             }
             let (held, biggest) = still_held(late, w.alive.id, &w.places);
-            let named: Vec<String> = biggest
-                .iter()
-                .map(|d| format!("{}x{}x{} format={} flags={:#x}", d.Width, d.Height, d.DepthOrArraySize, d.Format.0, d.Flags.0))
-                .collect();
+            let name = |d: &D3D12_RESOURCE_DESC| {
+                format!("{}x{}x{} format={} flags={:#x}", d.Width, d.Height, d.DepthOrArraySize, d.Format.0, d.Flags.0)
+            };
+            let named: Vec<String> = biggest.iter().map(name).collect();
+            let (copies, biggest_copies) = copies_in(&w.heaps);
+            let copies_named: Vec<String> = biggest_copies.iter().map(name).collect();
             tracing::info!(
                 layout = w.alive.id,
                 mb = w.alive.bytes >> 20,
@@ -425,6 +502,17 @@ impl Watch {
                 title_objects_held = held,
                 holder = if held != 0 { "the title" } else { "the host" },
                 biggest = %named.join("; "),
+                host_copies = copies,
+                heaps_lowered = COUNT_DEMOTED.load(Relaxed),
+                biggest_host_copies = %copies_named.join("; "),
+                reset_waiting = others.reset_waiting,
+                resets_run = others.resets[0],
+                reset_keys = others.resets[1],
+                reset_retried = others.resets[2],
+                reset_cleared = others.resets[3],
+                staged_waiting = others.lists.0,
+                live_lists = others.lists.1,
+                oldest_list = others.lists.2,
                 "alias pool: a retired layout still holds card memory"
             );
         }
@@ -527,6 +615,101 @@ impl HeapTag {
     }
 }
 
+/// Fireball: the host copies placed in the pool's heaps that are still
+/// alive, by their [`CopyTag`]: (heap, host description). For the watch
+/// line only. A leaf lock: nothing is taken under it.
+static COPIES: Mutex<Option<HashMap<usize, (usize, D3D12_RESOURCE_DESC)>>> = Mutex::new(None);
+
+fn copies() -> std::sync::MutexGuard<'static, Option<HashMap<usize, (usize, D3D12_RESOURCE_DESC)>>> {
+    COPIES.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// How many host copies still lie in `heaps`, and the descriptions of the
+/// biggest [`WATCH_NAMED`] of them.
+fn copies_in(heaps: &[usize]) -> (usize, Vec<D3D12_RESOURCE_DESC>) {
+    let mut found: Vec<D3D12_RESOURCE_DESC> = copies()
+        .as_ref()
+        .map(|c| c.values().filter(|(h, _)| heaps.contains(h)).map(|(_, d)| *d).collect())
+        .unwrap_or_default();
+    let n = found.len();
+    let size = |d: &D3D12_RESOURCE_DESC| u128::from(d.Width) * u128::from(d.Height) * u128::from(d.DepthOrArraySize);
+    found.sort_by_key(|d| std::cmp::Reverse(size(d)));
+    found.truncate(WATCH_NAMED);
+    (n, found)
+}
+
+const COPY_TAG_KEY: windows::core::GUID = windows::core::GUID::from_u128(0x6c1e_93b4_2f7a_4d18_b0c5_e84a_19d3_7f20);
+
+/// Fireball: private data of a host copy placed in a pool heap: in
+/// [`COPIES`] from its placing to its last release (the host destroying
+/// the copy). Counts only: it holds nothing.
+#[repr(C)]
+struct CopyTag {
+    methods: &'static windows::core::IUnknown_Vtbl,
+    refs: std::sync::atomic::AtomicU32,
+}
+
+impl CopyTag {
+    const METHODS: windows::core::IUnknown_Vtbl = windows::core::IUnknown_Vtbl {
+        QueryInterface: Self::query,
+        AddRef: Self::add_ref,
+        Release: Self::release,
+    };
+
+    fn attach(resource: &ID3D12Resource, heap: &ID3D12Heap) {
+        let tag = Box::into_raw(Box::new(CopyTag { methods: &Self::METHODS, refs: std::sync::atomic::AtomicU32::new(1) }));
+        // SAFETY: a plain query of a live resource.
+        let desc = unsafe { resource.GetDesc() };
+        // In first: the host may release the tag at once on a refusal.
+        copies().get_or_insert_with(HashMap::new).insert(tag as usize, (heap.as_raw() as usize, desc));
+        // SAFETY: repr(C) with the IUnknown vtable first, one owned reference.
+        let unknown = unsafe { windows::core::IUnknown::from_raw(tag.cast()) };
+        // SAFETY: a plain call on a live resource; the host takes a reference
+        // of its own and releases it when it destroys the resource. On a
+        // refusal `unknown` drops here and takes the entry out again.
+        let _ = unsafe { resource.SetPrivateDataInterface(&COPY_TAG_KEY, &unknown) };
+    }
+
+    unsafe extern "system" fn query(
+        this: *mut std::ffi::c_void,
+        iid: *const windows::core::GUID,
+        out: *mut *mut std::ffi::c_void,
+    ) -> windows::core::HRESULT {
+        use windows::Win32::Foundation::{E_NOINTERFACE, E_POINTER, S_OK};
+        if out.is_null() {
+            return E_POINTER;
+        }
+        // SAFETY: the caller supplies a live tag and interface pointers.
+        unsafe {
+            if !iid.is_null() && *iid == windows::core::IUnknown::IID {
+                Self::add_ref(this);
+                *out = this;
+                return S_OK;
+            }
+            *out = std::ptr::null_mut();
+        }
+        E_NOINTERFACE
+    }
+
+    unsafe extern "system" fn add_ref(this: *mut std::ffi::c_void) -> u32 {
+        // SAFETY: a live tag.
+        unsafe { &*this.cast::<Self>() }.refs.fetch_add(1, Relaxed) + 1
+    }
+
+    unsafe extern "system" fn release(this: *mut std::ffi::c_void) -> u32 {
+        // SAFETY: this call consumes one owned tag reference.
+        let left = unsafe { &*this.cast::<Self>() }.refs.fetch_sub(1, AcqRel) - 1;
+        if left == 0 {
+            if let Some(c) = copies().as_mut() {
+                c.remove(&(this as usize));
+            }
+            // SAFETY: the last reference to the Box made in `attach`.
+            drop(unsafe { Box::from_raw(this.cast::<Self>()) });
+        }
+        left
+    }
+}
+
 // Since the start.
 const LAID_OUT: usize = 0;
 const PLACED_TEXTURES: usize = 1;
@@ -610,7 +793,11 @@ pub(crate) fn hold(resource: &ID3D12Resource, heap: &ID3D12Heap) -> bool {
     // SAFETY: a plain call on a live object; the host takes a reference of
     // its own to the heap and releases it when it destroys the resource.
     match unsafe { resource.SetPrivateDataInterface(&KEY, heap) } {
-        Ok(()) => true,
+        Ok(()) => {
+            // Fireball: counted while the copy lives, for the watch line.
+            CopyTag::attach(resource, heap);
+            true
+        }
         Err(e) => {
             static SAID: std::sync::Once = std::sync::Once::new();
             SAID.call_once(|| tracing::warn!(error = %e, "alias pool: a resource placed in its heap could not be made to hold the heap: made on its own (said once)"));
@@ -1845,7 +2032,7 @@ mod reset_tests {
 
     fn watched(id: u64, heaps: u32, retired_ms: u64) -> Watched {
         let alive = Arc::new(Alive { id, bytes: 1 << 30, retired_ms, heaps: std::sync::atomic::AtomicU32::new(heaps) });
-        Watched { alive, places: Vec::new(), next_ms: retired_ms + WATCH_FIRST }
+        Watched { alive, places: Vec::new(), heaps: Vec::new(), next_ms: retired_ms + WATCH_FIRST }
     }
 
     #[test]
@@ -1872,6 +2059,43 @@ mod reset_tests {
     }
 
     #[test]
+    fn retired_heaps_go_low_unless_turned_off() {
+        use std::ffi::OsStr;
+        assert!(retired_low_from(None));
+        assert!(retired_low_from(Some(OsStr::new("1"))));
+        assert!(!retired_low_from(Some(OsStr::new("0"))));
+        assert!(!retired_low_from(Some(OsStr::new(" 0 "))));
+        // A layout with no heaps asks nothing of the device.
+        let before = COUNT_DEMOTED.load(Relaxed);
+        demote(&[]);
+        assert_eq!(COUNT_DEMOTED.load(Relaxed), before);
+    }
+
+    #[test]
+    fn host_copies_are_counted_in_their_own_heaps_only_biggest_first() {
+        // Keys no live tag or heap can have (odd, near the top).
+        let (a, b, other) = (usize::MAX - 1, usize::MAX - 3, usize::MAX - 5);
+        let d = |w: u64, h: u32| D3D12_RESOURCE_DESC { Width: w, Height: h, DepthOrArraySize: 1, ..Default::default() };
+        {
+            let mut g = copies();
+            let c = g.get_or_insert_with(HashMap::new);
+            c.insert(usize::MAX - 11, (a, d(16, 16)));
+            c.insert(usize::MAX - 13, (b, d(1920, 1080)));
+            c.insert(usize::MAX - 15, (a, d(960, 544)));
+            c.insert(usize::MAX - 17, (other, d(4096, 4096)));
+        }
+        let (n, biggest) = copies_in(&[a, b]);
+        assert_eq!(n, 3);
+        assert_eq!(biggest.iter().map(|d| d.Width).collect::<Vec<_>>(), [1920, 960, 16]);
+        assert_eq!(copies_in(&[usize::MAX - 7]).0, 0);
+        let mut g = copies();
+        let c = g.as_mut().unwrap();
+        for k in [11, 13, 15, 17] {
+            c.remove(&(usize::MAX - k));
+        }
+    }
+
+    #[test]
     fn watch_forgets_layouts_let_go_and_keeps_at_most_a_bounded_number() {
         let mut watch = Watch::default();
         for id in 0..(WATCH_MOST as u64 + 4) {
@@ -1880,7 +2104,7 @@ mod reset_tests {
         assert_eq!(watch.watched.len(), WATCH_MOST);
         assert_eq!(watch.watched[0].alive.id, 4);
         watch.watched[1].alive.heaps.store(0, Relaxed);
-        watch.report(&HashMap::new(), 0);
+        watch.report(&HashMap::new(), &Others::default(), 0);
         assert_eq!(watch.watched.len(), WATCH_MOST - 1);
         assert!(watch.watched.iter().all(|w| w.alive.id != 5));
         // A layout with no heaps (nothing placed) is not watched.

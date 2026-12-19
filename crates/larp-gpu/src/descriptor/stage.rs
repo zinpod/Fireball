@@ -640,6 +640,15 @@ fn retire_all(ended: impl IntoIterator<Item = Ended>) {
     drop(ready);
 }
 
+/// Fireball: the order of lists now: ended views and sets waiting, live
+/// lists, and how many lists ago the oldest live one was made live (0:
+/// none live). For the alias pool's watch line (`crate::poolheap`).
+pub(crate) fn order_now() -> (usize, usize, u64) {
+    let order = ORDER.lock().unwrap_or_else(|e| e.into_inner());
+    let oldest = order.live.first().map_or(0, |first| order.serial - first);
+    (order.ended.len(), order.live.len(), oldest)
+}
+
 /// Ended views and sets waiting past which [`retire`] says so once.
 const WAITING_MOST: usize = 1 << 16;
 
