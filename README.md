@@ -10,7 +10,7 @@
   <a href="CHANGELOG.md"><b>What's new</b></a>
 </p>
 
-Fireball is a launcher and runtime for playing the Xbox Series version of the game on a Windows PC, using your own copy of the game. Fireball does not include any game files, game code, game assets or saves, and this page does not explain how to get them: you need to supply the game yourself.
+Fireball is a launcher and runtime for playing the Xbox Series version of the game on a Windows PC (x32/x64) , using your own copy of the game. Fireball does not include any game files, game code, game assets or saves, and this page does not explain how to get them: you need to supply the game yourself.
 
 > **Early builds:** Fireball is still being tested. Expect rough edges, and please report what you see (see [Reporting a problem](#reporting-a-problem)).
 
