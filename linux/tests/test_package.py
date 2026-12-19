@@ -23,6 +23,7 @@ FILES = (
     "LICENSE", "CHANGELOG.md", "README.md", "fireball.exe",
     "licenses/D3D12MA-LICENSE.txt", "licenses/D3D12MA-NOTICES.txt",
     "licenses/VI-Ultrawide-CREDITS.txt", "licenses/Inter-OFL.txt", "linux/README.md",
+    "licenses/Archivo-OFL.txt", "licenses/NIS-LICENSE.txt",
     "linux/common.sh", "linux/run.sh", "linux/setup.sh", *SHADERS,
 )
 

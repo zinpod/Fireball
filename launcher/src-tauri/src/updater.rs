@@ -592,6 +592,7 @@ fn allowed_release_entry(raw: &str) -> Option<PathBuf> {
         ("scripts", Some(file)) if file.as_os_str() == "get-runtimes.ps1" && iter.next().is_none() => Some(clean),
         ("licenses", Some(file)) if iter.next().is_none() && matches!(
             file.as_os_str().to_str()?, "D3D12MA-LICENSE.txt" | "D3D12MA-NOTICES.txt" | "VI-Ultrawide-CREDITS.txt" | "Inter-OFL.txt"
+                | "Archivo-OFL.txt" | "NIS-LICENSE.txt"
         ) => Some(clean),
         ("shader-replace", Some(file)) => {
             let name = file.as_os_str().to_str()?;
@@ -1035,6 +1036,17 @@ mod tests {
         for path in ["linux/build.sh", "linux/local.env", "linux/run.sh/extra", "linux/../run.sh"] {
             assert!(super::allowed_release_entry(path).is_none());
         }
+    }
+
+    #[test]
+    fn release_allowlist_accepts_only_named_licenses_in_the_licenses_folder() {
+        for name in ["Archivo-OFL.txt", "NIS-LICENSE.txt", "Inter-OFL.txt"] {
+            assert!(super::allowed_release_entry(&format!("licenses/{name}")).is_some());
+            assert!(super::allowed_release_entry(&format!("licenses/{name}.bak")).is_none());
+            assert!(super::allowed_release_entry(&format!("licenses/extra/{name}")).is_none());
+            assert!(super::allowed_release_entry(name).is_none());
+        }
+        assert!(super::allowed_release_entry("licenses/unknown.txt").is_none());
     }
 
     #[test]

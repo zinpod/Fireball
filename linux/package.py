@@ -19,6 +19,7 @@ REQUIRED = (
     "fireball.exe", "LICENSE", "README.md", "CHANGELOG.md",
     "licenses/D3D12MA-LICENSE.txt", "licenses/D3D12MA-NOTICES.txt",
     "licenses/VI-Ultrawide-CREDITS.txt", "licenses/Inter-OFL.txt",
+    "licenses/Archivo-OFL.txt", "licenses/NIS-LICENSE.txt",
     "linux/common.sh", "linux/run.sh", "linux/setup.sh",
     "linux/README.md",
 )

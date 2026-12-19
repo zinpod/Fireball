@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.8.3 - Fireball on the VODKA 0.8.0 core
+
+Fireball's core now includes the runtime work of VODKA v0.8.0 (https://github.com/skuza-oss/vodka/releases/tag/v0.8.0) by skuza and its contributors, on top of everything Fireball adds (low-end mode, pipeline preload, the 8 GB memory fixes). The launcher stays Fireball's. Keep your shader cache: the first launch prepares the changed shaders once.
+
+- CPU: command recording and list closing on worker threads, parallel lighting and post-processing splits, fewer lock stalls in descriptor tables, faster texture and streaming paths, and Reflex pausing when the game is CPU-bound.
+- Frame generation and Reflex pacing: Streamline Reflex follows NVIDIA's SDK more closely, Reflex sleeps stop when Reflex is off, and frame pacing deadlines recover after a missed wait. F10 says when the chosen frame generation cannot run.
+- Memory on 8 GB cards: smaller allocations on tight budgets, faster recovery from video memory pressure, and idle sharpening textures are released.
+- Fixes: dark or smeared reflections on NVIDIA, black squares in sunlight, distant streetlamp light, the draw-record pool crash, AMD RDNA 4 ray tracing hangs, and black terrain on AMD.
+- New sharpening option: NVIDIA Image Scaling (NIS).
+- New F9 and F10 overlays from VODKA 0.8.0 (translucent, mouse-friendly, opacity and size settings), in Fireball's colours and name. The in-game font is now Archivo.
+
 ## 0.8.2 - Fireball
 
 - On 8 GB cards, after a graphics settings change, the old copy of the game's render memory (about 1.4 GB) no longer competes with the game for room on the card while Fireball waits to let it go: it is put last in line, so Windows moves it off the card first instead of the game's textures. This should stop the drop to about 13 fps after a settings change. The memory itself is still freed at the same moment as before.

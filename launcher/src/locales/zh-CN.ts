@@ -1648,5 +1648,7 @@ export default {
   "Saves and backups": "Saves and backups",
   "Help and license": "Help and license",
   "Fireball needs {0} before it can start. Check your internet connection, then install it in Settings → Tools.": "Fireball needs {0} before it can start. Check your internet connection, then install it in Settings → Tools.",
-  "Discord support": "Discord support"
+  "Discord support": "Discord support",
+  "Sharpening filter": "锐化滤镜",
+  "RCAS looks natural, CAS (DLSS) boosts detail, NIS sharpens edges.": "RCAS 效果自然，CAS（DLSS）突出细节，NIS 锐化边缘。"
 } satisfies Record<string, string>
