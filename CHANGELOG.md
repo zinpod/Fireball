@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.8.1-pre1 - Fireball test build
+## 0.8.1-beta.1 - Fireball test build
 
 - Test build for 8 GB cards. Changing some graphics settings in game (for example the upscaler mode or mirror quality) can leave the old copy of the game's render memory on the card, so video memory doubles and the frame rate drops. This build does not fix that yet: it adds one line to the report that says what still holds the old memory, so the next build can fix it.
 
