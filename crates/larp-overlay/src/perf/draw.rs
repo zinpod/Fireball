@@ -114,8 +114,14 @@ fn resolution(c: &mut Canvas, t: &Theme, r: Rect, render: Option<([u32; 2], [u32
     let y = r.center().y;
     let mut end = r.right();
     if let Some(fg) = fg {
+        // Fireball: the frame generation badge is an ember pill.
+        const PAD: f32 = 8.0;
         let width = if render.is_some() { r.width * 0.4 } else { r.width };
-        end = right(c, end, y, &fit(&badge(fg), VALUE, width), VALUE, t.fg) - 10.0;
+        let text = fit(&badge(fg), VALUE, (width - 2.0 * PAD).max(0.0));
+        let pill = measure(&text, VALUE) + 2.0 * PAD;
+        let height = (r.height - 4.0).clamp(0.0, 22.0);
+        c.rounded(Rect::new(end - pill, y - height / 2.0, pill, height), height / 2.0, t.accent);
+        end = right(c, end - PAD, y, &text, VALUE, t.on_accent) - PAD - 10.0;
     }
     if let Some(([w, h], [ow, oh])) = render {
         let from = fit(&format!("{w}×{h}"), VALUE, (end - r.x) * 0.5);
