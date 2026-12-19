@@ -1,10 +1,10 @@
-use super::{Cpu, FrameWarp, Full, Lows, PerfView, Pipelines, Vram};
+use super::{Cpu, FrameWarp, Full, PerfView, Pipelines, Vram};
 use crate::text::{self, Face, TextStyle};
 use crate::{Pool, Rect, Size, count};
 
 pub(super) const PAD: f32 = 16.0;
+pub(super) const LIMIT_INSET: f32 = 12.0;
 pub(super) const ROW: f32 = 19.0;
-pub(super) const CAPTION: f32 = 6.0 + ROW;
 pub(super) const LABEL: TextStyle = TextStyle::new(Face::Regular, 13.5);
 pub(super) const VALUE: TextStyle = TextStyle::new(Face::SemiBold, 13.5);
 pub(super) const TITLE: TextStyle = TextStyle::new(Face::Bold, 15.0);
@@ -33,80 +33,144 @@ pub(super) struct Layout<'a> {
     pub blocks: Vec<(Rect, Block<'a>)>,
 }
 
+/// Fireball: how the graph's frames went, for the header's chip.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Status {
+    Measuring,
+    Smooth,
+    Hitches(usize),
+    Stutter(usize),
+}
+
+impl Status {
+    pub fn of(frames: &[f32]) -> Self {
+        let spikes = super::graph::spikes(frames);
+        match spikes {
+            _ if frames.is_empty() => Self::Measuring,
+            0 => Self::Smooth,
+            1..=3 => Self::Hitches(spikes),
+            n => Self::Stutter(n),
+        }
+    }
+
+    pub fn text(self) -> String {
+        match self {
+            Self::Measuring => "Measuring".into(),
+            Self::Smooth => "Smooth".into(),
+            Self::Hitches(1) => "1 hitch".into(),
+            Self::Hitches(n) => format!("{n} hitches"),
+            Self::Stutter(_) => "Stutter".into(),
+        }
+    }
+}
+
 pub(super) enum Block<'a> {
-    Header(&'a str),
-    Rate { displayed: f32, real: Option<f32> },
-    Resolution([u32; 2], [u32; 2]),
+    /// The mark and name, and the status chip.
+    Header(Status),
+    /// The rate in its bubble: what reaches the screen, and the title's own rate under it.
+    Hero { displayed: f32, real: Option<f32>, frame_ms: Option<f32> },
     /// Fireball: frame generation, upscaler and ray tracing pills.
     Pills(&'a PerfView),
-    Graph(&'a PerfView),
-    Lows(Lows),
+    /// The frames' times in a rounded well, hitches marked with ember dots.
+    Spark(&'a PerfView),
+    /// Three figures side by side, each under its small label.
+    Trio([(&'static str, String, bool); 3]),
+    /// A small section heading in the accent, with a rule.
+    Section(&'static str),
     Limiter { heading: Vec<String>, tip: Vec<String>, urgent: bool },
     Meter { label: &'static str, value: String, fraction: Option<f32>, warn: bool },
     Line { label: &'static str, value: String, warn: bool },
-    Memory(&'a Vram),
-    Divider,
+    /// The card's memory: its figure and the split bar, with the pools' legend when `legend`.
+    Memory(&'a Vram, bool),
+    /// The size rendered at and put out, and the version.
+    Footer(Option<([u32; 2], [u32; 2])>, &'a str),
 }
+
+pub(super) const HERO: f32 = 74.0;
+pub(super) const TRIO: f32 = 38.0;
+pub(super) const PILLS: f32 = 24.0;
 
 impl<'a> Layout<'a> {
     pub fn new(view: &'a PerfView) -> Self {
         let full = view.full.as_deref();
-        let width = if full.is_some() { 316.0 } else { 280.0 };
-        let mut layout = Self { size: Size::new(width, 0.0), blocks: Vec::with_capacity(20) };
-        layout.push(12.0, ROW, Block::Header(&view.version));
+        let width = if full.is_some() { 324.0 } else { 288.0 };
+        let mut layout = Self { size: Size::new(width, 0.0), blocks: Vec::with_capacity(24) };
+        layout.push(14.0, ROW + 4.0, Block::Header(Status::of(&view.frames_ms)));
         let fg = view.frame_generation.as_ref();
         if let Some(displayed) = fg.map(|f| f.fps).or(view.fps) {
-            layout.push(8.0, 40.0, Block::Rate { displayed, real: fg.and(view.fps) });
-        }
-        if let Some((render, output)) = view.render {
-            layout.push(9.0, ROW, Block::Resolution(render, output));
+            layout.push(10.0, HERO, Block::Hero { displayed, real: fg.and(view.fps), frame_ms: view.frame_ms });
         }
         if fg.is_some() || view.upscaler.as_deref().is_some_and(|n| !n.is_empty()) || view.ray_tracing {
-            layout.push(8.0, 22.0, Block::Pills(view));
+            layout.push(10.0, PILLS, Block::Pills(view));
         }
-        if full.is_some() {
-            if !view.frames_ms.is_empty() {
-                layout.push(10.0, CAPTION + 80.0, Block::Graph(view));
-            }
-            if let Some(lows) = view.lows {
-                layout.push(9.0, ROW * 2.0, Block::Lows(lows));
-            }
-        }
-        if let Some(limit) = &view.limiter {
-            let width = width - 2.0 * PAD;
-            // The compact panel has no memory meters to explain a warning.
-            let headline = limit.figure.as_ref().filter(|_| full.is_none())
-                .map(|figure| format!("{}, {figure}", limit.headline));
-            let heading = text::wrap(headline.as_deref().unwrap_or(&limit.headline), TITLE, width, 2);
-            let tip = limit.tip.as_deref().filter(|s| !s.is_empty())
-                .map(|s| wrap_tip(s, width)).unwrap_or_default();
-            let height = 9.0 + ROW * (heading.len() + tip.len()) as f32 + 10.0;
-            layout.push(10.0, height, Block::Limiter { heading, tip, urgent: limit.urgent });
-        }
+        let lows = view.lows;
+        let low_of = |ms: Option<f32>| ms.map_or("-".to_owned(), super::draw::low);
         if let Some(full) = full {
+            if !view.frames_ms.is_empty() || lows.is_some() {
+                layout.section("Frames");
+            }
+            if !view.frames_ms.is_empty() {
+                layout.push(8.0, 84.0, Block::Spark(view));
+            }
+            if let Some(lows) = lows {
+                layout.push(10.0, TRIO, Block::Trio([
+                    ("1% LOW", low_of(Some(lows.one_percent_ms)), false),
+                    ("0.1% LOW", low_of(Some(lows.tenth_percent_ms)), false),
+                    ("LONGEST", format!("{:.1} ms", lows.longest_ms), false),
+                ]));
+            }
+            layout.limiter(view);
             layout.resources(full);
             if let Some(warp) = &full.frame_warp {
+                layout.section("Reflex Frame Warp");
                 layout.warp(warp);
             }
             layout.pipelines(full.pipelines);
-            layout.size.height += 14.0;
-        } else if view.frames_ms.is_empty() {
-            layout.size.height += 12.0;
         } else {
-            let gap = if view.limiter.is_some() { 0.0 } else { 10.0 };
-            layout.push(gap, CAPTION + 38.0, Block::Graph(view));
+            if !view.frames_ms.is_empty() {
+                layout.push(10.0, 50.0, Block::Spark(view));
+            }
+            let glance = view.glance.as_ref();
+            let part = |v: Option<f32>| v.filter(|v| v.is_finite()).map_or("-".to_owned(), percent);
+            let gpu = glance.and_then(|g| g.gpu_percent);
+            let cpu = glance.and_then(|g| g.cpu_percent);
+            layout.push(12.0, TRIO, Block::Trio([
+                ("GPU", part(gpu), gpu.is_some_and(|v| v >= 97.0)),
+                ("CPU", part(cpu), cpu.is_some_and(|v| v >= 90.0)),
+                ("1% LOW", low_of(lows.map(|l| l.one_percent_ms)), false),
+            ]));
+            if let Some(vram) = glance.and_then(|g| g.vram.as_ref()) {
+                layout.push(12.0, ROW + 6.0 + 8.0, Block::Memory(vram, false));
+            }
+            layout.limiter(view);
         }
+        layout.push(12.0, ROW, Block::Footer(view.render, &view.version));
+        layout.size.height += 12.0;
         layout
     }
 
     fn push(&mut self, gap: f32, height: f32, block: Block<'a>) {
-        let inset = match block {
-            Block::Graph(_) | Block::Limiter { .. } => 0.0,
-            _ => PAD,
-        };
-        let rect = Rect::new(inset, self.size.height + gap, self.size.width - 2.0 * inset, height);
+        let rect = Rect::new(PAD, self.size.height + gap, self.size.width - 2.0 * PAD, height);
         self.blocks.push((rect, block));
         self.size.height = rect.bottom();
+    }
+
+    fn section(&mut self, name: &'static str) {
+        self.push(16.0, 14.0, Block::Section(name));
+    }
+
+    fn limiter(&mut self, view: &PerfView) {
+        let Some(limit) = &view.limiter else { return };
+        let full = view.full.is_some();
+        let width = self.size.width - 2.0 * PAD - 2.0 * LIMIT_INSET;
+        // The compact card has no memory meters to explain a warning.
+        let headline = limit.figure.as_ref().filter(|_| !full)
+            .map(|figure| format!("{}, {figure}", limit.headline));
+        let heading = text::wrap(headline.as_deref().unwrap_or(&limit.headline), TITLE, width, 2);
+        let tip = limit.tip.as_deref().filter(|s| !s.is_empty())
+            .map(|s| wrap_tip(s, width)).unwrap_or_default();
+        let height = 9.0 + ROW * (heading.len() + tip.len()) as f32 + 10.0;
+        self.push(12.0, height, Block::Limiter { heading, tip, urgent: limit.urgent });
     }
 
     fn line(&mut self, gap: f32, label: &'static str, value: String, warn: bool) {
@@ -114,11 +178,12 @@ impl<'a> Layout<'a> {
     }
 
     fn meter(&mut self, label: &'static str, value: String, fraction: Option<f32>, warn: bool) {
-        let gap = if matches!(self.blocks.last(), Some((_, Block::Meter { .. }))) { 3.0 } else { 11.0 };
+        let gap = if matches!(self.blocks.last(), Some((_, Block::Meter { .. }))) { 3.0 } else { 8.0 };
         self.push(gap, ROW, Block::Meter { label, value, fraction, warn });
     }
 
     fn resources(&mut self, full: &'a Full) {
+        self.section("Load");
         if let Some(gpu) = full.gpu_percent {
             self.meter("GPU", percent(gpu), Some(gpu / 100.0), false);
         }
@@ -136,10 +201,13 @@ impl<'a> Layout<'a> {
         if let Some(mb) = full.copied_mb {
             self.line(3.0, "Copied per frame", format!("{mb:.1} MB"), false);
         }
+        if full.vram.is_some() || full.shared.is_some_and(|(used, _)| used > 0) {
+            self.section("Memory");
+        }
         if let Some(vram) = &full.vram {
             let rows = pool_rows(&vram.pools, self.size.width - 2.0 * PAD).count() as f32;
             let legend = if rows > 0.0 { 8.0 + rows * (ROW + 1.0) - 1.0 } else { 0.0 };
-            self.push(12.0, ROW + 6.0 + 8.0 + legend, Block::Memory(vram));
+            self.push(8.0, ROW + 6.0 + 8.0 + legend, Block::Memory(vram, true));
             if vram.budget > 0 && vram.target.is_some_and(|target| target > 0 && target != vram.budget) {
                 self.line(4.0, "Windows budget", format!("{:.1} GB", gb(vram.budget)), vram.used > vram.budget);
             }
@@ -158,17 +226,17 @@ impl<'a> Layout<'a> {
         match warp {
             FrameWarp::Note { text, problem } => {
                 let width = self.size.width - 2.0 * PAD;
-                if text::measure(text, VALUE) + text::measure("Reflex Frame Warp", LABEL) + 10.0 <= width {
-                    self.line(9.0, "Reflex Frame Warp", text.clone(), *problem);
+                if text::measure(text, VALUE) + text::measure("State", LABEL) + 10.0 <= width {
+                    self.line(8.0, "State", text.clone(), *problem);
                 } else {
-                    self.line(9.0, "Reflex Frame Warp", String::new(), false);
+                    self.line(8.0, "State", String::new(), false);
                     for line in text::wrap(text, VALUE, width, 2) {
                         self.line(0.0, "", line, *problem);
                     }
                 }
             }
             FrameWarp::Active { input_age_ms, gpu_ms, degrees } => {
-                self.line(9.0, "Reflex Frame Warp", format!("{degrees:.1}°"), false);
+                self.line(8.0, "Warp angle", format!("{degrees:.1}°"), false);
                 self.line(1.0, "Input age", format!("{input_age_ms:.1} ms"), false);
                 self.line(1.0, "Warp GPU time", format!("{gpu_ms:.2} ms"), false);
             }
@@ -176,8 +244,8 @@ impl<'a> Layout<'a> {
     }
 
     fn pipelines(&mut self, p: Pipelines) {
-        self.push(9.0, 1.0, Block::Divider);
-        self.line(9.0, "Pipelines", format!("{} ready", count(p.ready)), false);
+        self.section("Pipelines");
+        self.line(8.0, "Ready", count(p.ready), false);
         if p.making > 0 || p.queued > 0 {
             self.line(1.0, "In progress", format!("{} building, {} queued", count(p.making), count(p.queued)), false);
         }
@@ -213,7 +281,7 @@ pub(super) fn gb(bytes: u64) -> f64 {
     bytes as f64 / (1u64 << 30) as f64
 }
 
-fn percent(value: f32) -> String {
+pub(super) fn percent(value: f32) -> String {
     format!("{:.0}%", value.clamp(0.0, 100.0))
 }
 

@@ -56,18 +56,20 @@ fn control(view: &SettingsView, index: usize) -> Rect {
 #[test]
 fn pointer_hits_controls_before_their_rows() {
     let view = page();
-    let mut right = LOGO.right();
+    // Fireball: the tabs run down the rail, under the mark and above the live card.
+    let mut bottom = LOGO.bottom();
     for (i, rect) in tabs(&view) {
-        assert!(rect.x >= right && rect.right() <= CLOSE.x);
-        assert!(measure(&view.tabs[i], TAB) <= rect.inset(5.0).width);
+        assert!(rect.y >= bottom && rect.bottom() <= VRAM.y && rect.right() <= RAIL.right());
+        assert!(rect.height >= 24.0);
+        assert!(measure(&view.tabs[i], TAB) <= rect.width - 36.0);
         assert_eq!(view.target(rect.center()), Some(Target::Tab(i)));
-        right = rect.right();
+        bottom = rect.bottom();
     }
     let step = widgets::stepper_parts(control(&view, 1));
     let card = InfoCard::new(&view);
     assert_eq!(card.about.len(), 8);
     assert_eq!(card.fact_count, view.info.facts.len());
-    assert!(card.rect.y > VRAM.bottom());
+    assert!(card.rect.y >= LEAD.bottom() && card.rect.x > LIST.right());
     assert!(card.rect.bottom() < FOOT.y);
     assert!(card.rect.contains(card.reset.unwrap().center()));
     for (bounds, expected) in [

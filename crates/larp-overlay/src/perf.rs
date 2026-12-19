@@ -29,10 +29,21 @@ pub struct PerfView {
     pub upscaler: Option<String>,
     /// Fireball: the title's rays run on hardware ray tracing, for the RT pill.
     pub ray_tracing: bool,
+    /// Fireball: the compact card's load and memory row.
+    pub glance: Option<Glance>,
     /// In the compact panel only memory problems are handed over.
     pub limiter: Option<Limiter>,
     /// Everything else; `None` draws the compact panel.
     pub full: Option<Box<Full>>,
+}
+
+/// Fireball: what the compact card shows of the card, the processors and the card's memory.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Glance {
+    pub gpu_percent: Option<f32>,
+    /// This process, in percent of all processors.
+    pub cpu_percent: Option<f32>,
+    pub vram: Option<Vram>,
 }
 
 /// The last minute's slowest frames, as frame times.
@@ -117,39 +128,70 @@ mod tests {
         assert_eq!(picture.pixels.len(), (picture.width * picture.height) as usize);
     }
 
+    fn kinds(layout: &Layout) -> Vec<&'static str> {
+        layout.blocks.iter().map(|(_, b)| match b {
+            Block::Header(_) => "header", Block::Hero { .. } => "hero", Block::Pills(_) => "pills",
+            Block::Spark(_) => "spark", Block::Trio(_) => "trio", Block::Section(_) => "section",
+            Block::Limiter { .. } => "limiter", Block::Meter { .. } => "meter", Block::Line { .. } => "line",
+            Block::Memory(..) => "memory", Block::Footer(..) => "footer",
+        }).collect()
+    }
+
     #[test]
-    fn optional_blocks_take_space_only_when_present() {
+    fn compact_card_keeps_fireballs_order_and_skips_what_is_missing() {
         let mut v = PerfView {
-            version: "0.7.8-beta.4".into(),
-            fps: Some(61.0),
-            frame_ms: Some(16.5),
+            version: "0.8.4".into(), fps: Some(61.0), frame_ms: Some(16.5),
             render: Some(([1280, 720], [1920, 1080])),
             lows: Some(Lows { one_percent_ms: 19.6, tenth_percent_ms: 26.3, longest_ms: 41.7 }),
             ..PerfView::default()
         };
-        assert_eq!(v.size(), Size::new(280.0, 119.0));
+        assert_eq!(kinds(&Layout::new(&v)), ["header", "hero", "trio", "footer"]);
+        assert_eq!(v.size().width, 288.0);
         check_size(&v, 1.23);
+        let base = v.size().height;
+        v.frames_ms = vec![16.0; 120];
         v.frame_generation = Some(FrameGeneration { backend: "DLSS".into(), ratio: 2.0, fps: 124.0 });
-        // Fireball: frame generation adds the row of pills.
-        assert_eq!(v.size(), Size::new(280.0, 149.0));
+        v.glance = Some(Glance { gpu_percent: Some(98.0), cpu_percent: Some(40.0), vram: Some(Vram::default()) });
         v.limiter = Some(Limiter {
             headline: "VRAM nearly full".into(), figure: None, tip: Some("Lower texture quality".into()), urgent: true,
         });
-        assert!(v.size().height > 119.0);
+        let layout = Layout::new(&v);
+        assert_eq!(kinds(&layout), ["header", "hero", "pills", "spark", "trio", "memory", "limiter", "footer"]);
+        assert!(layout.size.height > base);
+        let Some((_, Block::Trio(cells))) = layout.blocks.iter().find(|(_, b)| matches!(b, Block::Trio(_))) else { panic!() };
+        assert_eq!(cells.each_ref().map(|(label, value, warn)| (*label, value.as_str(), *warn)),
+            [("GPU", "98%", true), ("CPU", "40%", false), ("1% LOW", "51", false)]);
+        // Every block stays inside the padding and in order.
+        let mut bottom = 0.0;
+        for (r, _) in &layout.blocks {
+            assert!(r.x >= layout::PAD && r.right() <= layout.size.width - layout::PAD && r.y >= bottom);
+            bottom = r.bottom();
+        }
+        assert!(bottom < layout.size.height);
         check_size(&v, 0.82);
-        v.full = Some(Box::default());
+    }
+
+    #[test]
+    fn full_card_groups_frames_load_memory_and_pipelines() {
+        let mut v = PerfView {
+            fps: Some(62.0), frame_ms: Some(16.1), frames_ms: vec![16.1; 120],
+            lows: Some(Lows { one_percent_ms: 19.6, tenth_percent_ms: 26.3, longest_ms: 41.7 }),
+            full: Some(Box::default()),
+            ..Default::default()
+        };
         let sparse = Layout::new(&v);
-        assert_eq!(sparse.size.width, 316.0);
-        assert!(!sparse.blocks.iter().any(|(_, b)| matches!(b, Block::Graph(_) | Block::Memory(_))));
-        assert!(sparse.blocks.iter().any(|(_, b)| matches!(b, Block::Lows(_))));
-        let before = sparse.size.height;
+        assert_eq!(sparse.size.width, 324.0);
+        assert!(!sparse.blocks.iter().any(|(_, b)| matches!(b, Block::Memory(..))));
         let full = v.full.as_mut().unwrap();
         full.cpu = Some(Cpu { own: 46.0, pc: 92.0, busiest_thread: Some(90.0) });
         full.vram = Some(Vram { target: Some(7 << 30), budget: 8 << 30, ..Vram::default() });
         let layout = Layout::new(&v);
-        assert!(layout.size.height > before);
+        let sections: Vec<_> = layout.blocks.iter()
+            .filter_map(|(_, b)| if let Block::Section(name) = b { Some(*name) } else { None }).collect();
+        assert_eq!(sections, ["Frames", "Load", "Memory", "Pipelines"]);
         assert_eq!(layout.blocks.iter().filter(|(_, b)| matches!(b, Block::Meter { warn: true, .. })).count(), 2);
         assert!(layout.blocks.iter().any(|(_, b)| matches!(b, Block::Line { label: "Windows budget", .. })));
+        assert!(layout.blocks.iter().any(|(_, b)| matches!(b, Block::Memory(_, true))));
         for n in [0, 1, 5, 120] {
             v.frames_ms = vec![5.0; n];
             check_size(&v, 1.17);
@@ -157,37 +199,20 @@ mod tests {
     }
 
     #[test]
-    fn compact_graph_ends_at_the_corners_and_joins_the_warning() {
-        let mut v = PerfView {
-            fps: Some(62.0), frame_ms: Some(16.1), render: Some(([1280, 720], [1920, 1080])),
-            ..Default::default()
-        };
-        for n in [1, 120] {
-            v.frames_ms = vec![16.1; n];
-            for ratio in [1.0, 2.0, 3.0, 4.0] {
-                v.frame_generation = (ratio > 1.0).then(|| FrameGeneration {
-                    backend: "DLSS".into(), ratio, fps: 62.0 * ratio,
-                });
-                let layout = Layout::new(&v);
-                // Fireball: the row of pills (frame generation) is 30 units tall with its gap.
-                let pills = if ratio > 1.0 { 30.0 } else { 0.0 };
-                assert_eq!(layout.size, Size::new(280.0, 180.0 + pills));
-                let (r, Block::Graph(_)) = layout.blocks.last().unwrap() else { panic!() };
-                assert_eq!((r.x, r.y, r.width, r.height), (0.0, 117.0 + pills, 280.0, 63.0));
-                let picture = v.draw(&Theme::EMBER, 1.0);
-                assert!(!picture.span(picture.height - 1).contains(&0));
-            }
+    fn status_counts_hitches_once_each() {
+        use layout::Status;
+        assert_eq!(Status::of(&[]), Status::Measuring);
+        assert_eq!(Status::of(&[16.0; 120]), Status::Smooth);
+        let mut frames = vec![16.0; 120];
+        frames[10] = 45.0;
+        frames[11] = 48.0;
+        assert_eq!(Status::of(&frames), Status::Hitches(1));
+        assert_eq!(Status::Hitches(1).text(), "1 hitch");
+        for i in [40, 70, 100] {
+            frames[i] = 50.0;
         }
-        v.limiter = Some(Limiter {
-            headline: "VRAM nearly full".into(), figure: None, tip: None, urgent: true,
-        });
-        let layout = Layout::new(&v);
-        let [.., (strip, Block::Limiter { .. }), (graph, Block::Graph(_))] = layout.blocks.as_slice() else { panic!() };
-        assert_eq!(strip.bottom(), graph.y);
-        assert_eq!(graph.bottom(), layout.size.height);
-        let without_graph = strip.bottom() + 12.0;
-        v.frames_ms.clear();
-        assert_eq!(v.size().height, without_graph);
+        assert_eq!(Status::of(&frames), Status::Stutter(4));
+        assert_eq!(Status::Stutter(4).text(), "Stutter");
     }
 
     #[test]
@@ -219,17 +244,15 @@ mod tests {
         };
         let layout = Layout::new(&v);
         assert!(matches!(layout.blocks.as_slice(), [
-            (_, Block::Header(_)), (_, Block::Rate { displayed: 1248.0, real: Some(312.0) }),
-            (_, Block::Pills(PerfView { render: None, frame_generation: Some(_), .. })), (_, Block::Graph(_)),
+            (_, Block::Header(_)), (_, Block::Hero { displayed: 1248.0, real: Some(312.0), .. }),
+            (_, Block::Pills(PerfView { render: None, frame_generation: Some(_), .. })), (_, Block::Spark(_)),
+            (_, Block::Trio(_)), (_, Block::Footer(None, _)),
         ]));
         check_size(&v, 11.0 / 13.5);
         v.frame_generation = None;
         assert!(matches!(Layout::new(&v).blocks.as_slice(), [
-            (_, Block::Header(_)), (_, Block::Rate { displayed: 312.0, real: None }), (_, Block::Graph(_)),
+            (_, Block::Header(_)), (_, Block::Hero { displayed: 312.0, real: None, .. }), (_, Block::Spark(_)), ..
         ]));
-        v.full = Some(Box::default());
-        let full = Layout::new(&v);
-        assert!(matches!(&full.blocks[2], (r, Block::Graph(_)) if r.height == 105.0 && r.y == 89.0));
     }
 
     #[test]
@@ -244,6 +267,7 @@ mod tests {
             lows: Some(Lows { one_percent_ms: 0.0, tenth_percent_ms: f32::NAN, longest_ms: f32::MAX }),
             upscaler: Some(long.clone()),
             ray_tracing: true,
+            glance: Some(Glance { gpu_percent: Some(f32::NAN), cpu_percent: Some(f32::INFINITY), vram: None }),
             limiter: Some(Limiter { headline: long.clone(), figure: None, tip: Some(long.clone()), urgent: true }),
             frames_ms: vec![5.0, 5.0, f32::MAX, 500.0, f32::NAN, -1.0, f32::INFINITY],
             full: Some(Box::new(Full {

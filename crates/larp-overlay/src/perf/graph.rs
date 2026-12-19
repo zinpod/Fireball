@@ -1,11 +1,9 @@
 use super::PerfView;
-use super::draw::{left, low, right};
-use super::layout::{CAPTION, LABEL, PAD, ROW, VALUE};
-use crate::text::{Face, TextStyle, fit};
+use super::draw::left;
+use crate::text::{Face, TextStyle};
 use crate::{Canvas, Point, Rect, Rgb, Theme};
 
-const STYLE: TextStyle = TextStyle::new(Face::SemiBold, 12.0);
-const AXIS: f32 = 40.0;
+const STYLE: TextStyle = TextStyle::new(Face::SemiBold, 10.5);
 /// Target spacing between pooled graph samples (in virtual pixels).
 /// Averaging ~200 ms of frames per bucket keeps steady gameplay smooth and flat
 /// while genuine spikes still surface above the threshold.
@@ -69,6 +67,7 @@ fn peaks(samples: &[f32], threshold: f32) -> Vec<Spike> {
     spikes
 }
 
+#[cfg(test)]
 fn cap(points: &[Point], spike: &Spike, base: f32) -> Vec<Point> {
     let crossing = |a: Point, b: Point| {
         // Subpixel differences can round to the same screen coordinate.
@@ -86,81 +85,53 @@ fn cap(points: &[Point], spike: &Spike, base: f32) -> Vec<Point> {
     path
 }
 
-fn caption(c: &mut Canvas, t: &Theme, r: Rect, view: &PerfView) {
-    let y = r.y + CAPTION - ROW / 2.0;
-    let label = if view.frame_generation.is_some() { "Real frame time" } else { "Frame time" };
-    let start = left(c, r.x + PAD, y, label, LABEL, t.muted);
-    let mut end = r.right() - PAD;
-    if view.full.is_none() {
-        if let Some(lows) = view.lows {
-            let x = right(c, end, y, &low(lows.one_percent_ms), VALUE, t.fg);
-            end = right(c, x, y, "1% low ", LABEL, t.muted) - 10.0;
-        }
-        if let Some(ms) = view.frame_ms {
-            left(c, start, y, &fit(&format!(" {ms:.1} ms"), VALUE, end - start), VALUE, t.fg);
-        }
-    } else if let Some(ms) = view.frame_ms {
-        right(c, end, y, &fit(&format!("{ms:.1} ms"), VALUE, end - start - 10.0), VALUE, t.fg);
-    }
+/// Fireball: hitches among the frames, as the graph marks them: runs of frames over the
+/// threshold, each counted once.
+pub(super) fn spikes(frames: &[f32]) -> usize {
+    let (samples, threshold) = trace(frames, f32::INFINITY);
+    peaks(&samples, threshold).len()
 }
 
-pub(super) fn draw(c: &mut Canvas, t: &Theme, r: Rect, view: &PerfView) {
-    c.surface(r, 0.0, t.panel);
-    caption(c, t, r, view);
-    let axis = if view.full.is_some() { AXIS } else { 0.0 };
-    let plot = Rect::new(r.x + axis, r.y + CAPTION, r.width - axis, r.height - CAPTION);
+/// Fireball: the frames' times in a rounded well: an ember line over a soft fill, and a dot
+/// on the highest frame of each hitch.
+pub(super) fn spark(c: &mut Canvas, t: &Theme, r: Rect, view: &PerfView) {
+    const DOT: f32 = 3.2;
+    const GLOW: f32 = 6.5;
+    c.surface(r, 12.0, t.panel);
+    let plot = Rect::new(r.x + 8.0, r.y + 9.0, r.width - 16.0, r.height - 15.0);
     let (samples, threshold) = trace(&view.frames_ms, plot.width);
     let longest = samples.iter().copied().fold(0.0, f32::max);
     // Keep ordinary frames readable even when a loading stall hits the ceiling.
     let top = (f64::from(longest) * 1.1).clamp(46.0, 100.0);
     let y = |v: f32| (plot.bottom() - (f64::from(v) / top) as f32 * plot.height).clamp(plot.y, plot.bottom());
     if view.full.is_some() {
-        let mut previous = plot.bottom() - 11.0;
-        right(c, plot.x - 6.0, previous, "ms", STYLE, t.muted);
-        for (time, label) in [(16.7, "17"), (33.3, "33")] {
+        for (time, label) in [(16.7, "60 fps"), (33.3, "30 fps")] {
             let y = y(time);
-            if previous - y >= 14.0 {
-                right(c, plot.x - 6.0, y, label, STYLE, t.muted);
-                previous = y;
-            }
             c.fill(Rect::new(plot.x, y - 0.5, plot.width, 1.0), t.line);
-        }
-
-        if !samples.is_empty() && previous == plot.bottom() - 11.0 {
-            let label = fit(&format!("{longest:.0}"), STYLE, AXIS - 9.0);
-            right(c, plot.x - 6.0, y(longest), &label, STYLE, t.muted);
+            left(c, plot.x + 4.0, y - 7.0, label, STYLE, t.subtle);
         }
     }
     if samples.len() < 2 {
         return;
     }
-    // Leave room for the panel outline and the half-width of an edge spike.
-    let inset = 2.0;
     let points: Vec<_> = samples.iter().enumerate().map(|(i, &v)| {
-        let x = plot.x + inset + i as f32 / (samples.len() - 1) as f32 * (plot.width - 2.0 * inset);
-        Point::new(x, y(v))
+        Point::new(plot.x + i as f32 / (samples.len() - 1) as f32 * plot.width, y(v))
     }).collect();
     c.clipped(plot, |c| {
         let mut fill = points.clone();
-        fill.push(Point::new(plot.right() - inset, plot.bottom()));
-        fill.push(Point::new(plot.x + inset, plot.bottom()));
-        c.polygon(&fill, t.panel.mix(t.accent, 0.2));
+        fill.push(Point::new(plot.right(), plot.bottom()));
+        fill.push(Point::new(plot.x, plot.bottom()));
+        c.polygon(&fill, t.panel.mix(t.accent, 0.18));
         c.line(&points, 1.8, t.accent);
-
-        let color = spike_color(t);
-        let base = y(threshold);
-        for spike in peaks(&samples, threshold) {
-            let mut path = cap(&points, &spike, base);
-            let n = path.len();
-            // Close the fill at the threshold even for a spike at either edge.
-            path.push(Point::new(path[n - 1].x, base));
-            path.push(Point::new(path[0].x, base));
-            c.polygon(&path, t.panel.mix(color, 0.30));
-            c.clipped(Rect::new(plot.x, plot.y, plot.width, base - plot.y), |c| {
-                c.line(&path[..n], 2.0, color);
-            });
-        }
     });
+    let color = spike_color(t);
+    for spike in peaks(&samples, threshold) {
+        let highest = (spike.first..=spike.last)
+            .max_by(|&a, &b| samples[a].total_cmp(&samples[b])).unwrap_or(spike.first);
+        let at = Point::new(points[highest].x, points[highest].y.max(plot.y + DOT));
+        c.circle(at, GLOW, t.panel.mix(color, 0.35));
+        c.circle(at, DOT, color);
+    }
 }
 
 #[cfg(test)]
@@ -181,19 +152,23 @@ mod tests {
     }
 
     #[test]
-    fn edge_spikes_survive_the_panel_outline_in_both_sizes() {
+    fn edge_spikes_get_whole_dots_inside_the_well_in_both_sizes() {
         let mut view = PerfView { frames_ms: vec![16.0; 480], ..Default::default() };
         view.frames_ms[0] = 41.7;
         view.frames_ms[479] = 41.7;
-        for axis in [0, AXIS as usize] {
-            let picture = view.draw(&Theme::EMBER, 1.0);
-            let width = picture.width as usize;
-            for range in [axis..axis + 4, width - 4..width] {
-                let colored_rows = picture.pixels.chunks_exact(width)
-                    .filter(|row| row[range.clone()].contains(&Theme::EMBER.danger.0)).count();
-                assert!(colored_rows >= 5, "only {colored_rows} rows at {range:?}");
-            }
-            view.full = Some(Box::default());
+        let theme = &Theme::EMBER;
+        for full in [false, true] {
+            view.full = full.then(Box::default);
+            let rect = Rect::new(16.0, 10.0, 256.0, 84.0);
+            let mut canvas = Canvas::new(crate::Size::new(288.0, 104.0), 1.0, theme.bg);
+            spark(&mut canvas, theme, rect, &view);
+            let picture = canvas.finish(0.0);
+            let dot = theme.danger.0;
+            let rows = |x: std::ops::Range<usize>| picture.pixels.chunks_exact(288)
+                .filter(|row| row[x.clone()].contains(&dot)).count();
+            // Both dots are drawn whole, and nothing spills past the well.
+            assert!(rows(20..30) >= 5 && rows(258..268) >= 5);
+            assert_eq!(rows(0..16) + rows(272..288), 0);
         }
     }
 
@@ -241,20 +216,19 @@ mod tests {
     }
 
     #[test]
-    fn stall_reaches_the_ceiling_without_labels_or_flattening_normal_frames() {
+    fn stall_reaches_the_ceiling_without_flattening_normal_frames() {
         let mut view = PerfView { frames_ms: vec![16.0; 277], ..Default::default() };
         view.frames_ms[138] = 500.0;
         let theme = &Theme::EMBER;
-        let rect = Rect::new(0.0, 0.0, 281.0, CAPTION + 100.0);
+        let rect = Rect::new(0.0, 0.0, 281.0, 100.0);
         let mut canvas = Canvas::new(crate::Size::new(rect.width, rect.height), 1.0, theme.bg);
-        draw(&mut canvas, theme, rect, &view);
+        spark(&mut canvas, theme, rect, &view);
         let picture = canvas.finish(0.0);
-        let mut plot = picture.pixels.chunks_exact(281).skip(CAPTION as usize);
-        // Above the 16 ms trace only the narrow spike should disturb the panel.
-        assert!(plot.next().unwrap()[132..149].contains(&theme.danger.0));
-        for row in plot.take(81) {
-            assert!(row[..130].iter().chain(&row[151..]).all(|&pixel| pixel == theme.panel.0));
-        }
-        assert_eq!(picture.pixels[(CAPTION as usize + 86) * 281 + 20], theme.panel.mix(theme.accent, 0.2).0);
+        // The stall's dot sits at the top of the plot; ordinary frames keep their height.
+        let top = picture.pixels.chunks_exact(281).skip(9).take(8);
+        assert!(top.clone().any(|row| row[125..156].contains(&theme.danger.0)));
+        assert!(top.clone().all(|row| row[20..110].iter().all(|&p| p == theme.panel.0)));
+        let trace = picture.pixels.chunks_exact(281).position(|row| row[60] == theme.accent.0).unwrap();
+        assert!((50..90).contains(&trace), "trace at {trace}");
     }
 }

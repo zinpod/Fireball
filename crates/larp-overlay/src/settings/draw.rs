@@ -2,16 +2,14 @@ use super::layout::*;
 use super::{Control, Row, Setting, SettingsView, Target, SIZE};
 use crate::text::{baseline, fit, measure, Face, TextStyle};
 use crate::widgets::{self, ButtonLook, Stepper};
-use crate::{Canvas, Picture, Point, Rect, Rgb, Theme, Vram};
+use crate::{Canvas, Picture, Point, Rect, Rgb, Theme};
 
 pub(super) fn panel(view: &SettingsView, theme: &Theme, scale: f32, opacity: u32) -> Picture {
     let mut canvas = Canvas::panel(SIZE, scale, theme.bg, opacity);
-    header(&mut canvas, theme, view);
+    rail(&mut canvas, theme, view);
     lead(&mut canvas, theme, view);
     list(&mut canvas, theme, view);
-    if let Some(memory) = &view.vram {
-        vram(&mut canvas, theme, memory);
-    }
+    live(&mut canvas, theme, view);
     if view.info != Default::default() {
         info(&mut canvas, theme, view);
     }
@@ -29,18 +27,27 @@ fn centred(c: &mut Canvas, rect: Rect, s: &str, style: TextStyle, colour: Rgb) {
     text(c, rect.center().x - measure(&s, style) / 2.0, rect.center().y, &s, style, colour);
 }
 
-fn header(c: &mut Canvas, t: &Theme, view: &SettingsView) {
+/// Fireball: the rail: the mark and name, then a pill a tab (the open one filled with the accent).
+fn rail(c: &mut Canvas, t: &Theme, view: &SettingsView) {
+    c.surface(RAIL, 0.0, t.panel);
+    c.fill(Rect::new(RAIL.right() - 1.0, 0.0, 1.0, RAIL.height), t.line);
     widgets::logo(c, t, Point::new(LOGO.x, LOGO.y), LOGO.width);
+    let brand = TextStyle::new(Face::ItalicBlack, 19.0);
+    let x = LOGO.right() + 9.0;
+    text(c, x, LOGO.center().y, &fit("FIREBALL", brand, RAIL.right() - x - 12.0), brand, t.fg);
     for (i, rect) in tabs(view) {
+        let radius = rect.height / 2.0;
         let colour = if i == view.tab {
-            widgets::accent_slab(c, t, slab(rect));
+            c.rounded(rect, radius, t.accent);
             t.on_accent
         } else if view.hover == Some(Target::Tab(i)) {
+            c.rounded(rect, radius, t.surface);
             t.fg
         } else {
             t.muted
         };
-        centred(c, rect.inset(5.0), &view.tabs[i], TAB, colour);
+        let label = fit(&view.tabs[i], TAB, (rect.width - 36.0).max(0.0));
+        text(c, rect.x + 18.0, rect.center().y, &label, TAB, colour);
     }
     let hover = view.hover == Some(Target::Close);
     if hover {
@@ -53,23 +60,17 @@ fn header(c: &mut Canvas, t: &Theme, view: &SettingsView) {
     widgets::key_cap(c, t, Point::new(x + width + 8.0, y), "Esc");
 }
 
+/// Fireball: the page's header: the open tab's name with an ember underline, and the limiter's
+/// warning under it.
 fn lead(c: &mut Canvas, t: &Theme, view: &SettingsView) {
-    for y in [LEAD.y, LEAD.bottom() - 1.0] {
-        c.fill(rule(LEAD.x, y, LEAD.right()), t.line);
+    let width = CLOSE.x - LEAD.x - 16.0;
+    let middle = CLOSE.center().y;
+    if let Some(name) = view.tabs.get(view.tab) {
+        let name = fit(name, PAGE, width);
+        let end = text(c, LEAD.x, middle, &name, PAGE, t.fg);
+        c.rounded(Rect::new(LEAD.x, middle + 17.0, end.min(56.0), 3.0), 1.5, t.accent);
     }
-    let middle = LEAD.center().y;
-    let mut width = LEAD.width;
-    if let Some(fps) = view.fps.filter(|v| v.is_finite() && *v >= 0.0) {
-        let unit = TextStyle::new(Face::ItalicBold, 14.0);
-        let number = TextStyle::new(Face::ItalicBlack, 32.0);
-        let y = baseline(middle, number);
-        let unit_x = LEAD.right() - measure("FPS", unit);
-        let digits = format!("{fps:.0}");
-        let x = unit_x - 6.0 - measure(&digits, number);
-        c.text(Point::new(x, y), &digits, number, t.fg);
-        c.text(Point::new(unit_x, y), "FPS", unit, t.muted);
-        width = x - EDGE - 16.0;
-    }
+    c.fill(rule(LEAD.x, LEAD.bottom() - 1.0, LEAD.right()), t.line);
     if let Some(limit) = &view.limiter {
         let mut detail = String::new();
         for s in [&limit.figure, &limit.tip].into_iter().flatten().filter(|s| !s.is_empty()) {
@@ -81,10 +82,12 @@ fn lead(c: &mut Canvas, t: &Theme, view: &SettingsView) {
                 detail.push('.');
             }
         }
-        let y = if detail.is_empty() { middle } else { middle - 9.5 };
+        let y = LEAD.bottom() - 17.0;
         let colour = if limit.urgent { t.warn } else { t.fg };
-        text(c, EDGE, y, &fit(&limit.headline, TITLE, width), TITLE, colour);
-        text(c, EDGE, middle + 11.5, &fit(&detail, NOTE, width), NOTE, t.muted);
+        let style = TextStyle::new(Face::SemiBold, NOTE.size);
+        let headline = fit(&limit.headline, style, LEAD.width);
+        let end = LEAD.x + text(c, LEAD.x, y, &headline, style, colour) + 8.0;
+        text(c, end, y, &fit(&detail, NOTE, (LEAD.right() - end).max(0.0)), NOTE, t.muted);
     }
 }
 
@@ -183,19 +186,37 @@ fn card(c: &mut Canvas, t: &Theme, rect: Rect) {
     c.outline(rect, 10.0, 1.0, t.line);
 }
 
-fn vram(c: &mut Canvas, t: &Theme, memory: &Vram) {
-    card(c, t, VRAM);
-    let y = VRAM.y + 24.0;
-    let bold = TextStyle::new(Face::Bold, BODY.size);
-    text(c, BAR.x, y, "VRAM in use", bold, t.fg);
-    let gb = |bytes: u64| bytes as f64 / 1_073_741_824.0;
-    let limit = memory.target.unwrap_or(memory.budget);
-    let suffix = if limit == 0 { " GB".into() } else { format!(" of {:.1} GB", gb(limit)) };
-    let x = BAR.right() - measure(&suffix, BODY);
-    let used = format!("{:.1}", gb(memory.used));
-    text(c, x - measure(&used, bold), y, &used, bold, t.fg);
-    text(c, x, y, &suffix, BODY, t.muted);
-    widgets::vram_bar(c, t, BAR, memory);
+/// Fireball: the live card at the foot of the rail: the frame rate, then the card's memory.
+fn live(c: &mut Canvas, t: &Theme, view: &SettingsView) {
+    let fps = view.fps.filter(|v| v.is_finite() && *v >= 0.0);
+    if fps.is_none() && view.vram.is_none() {
+        return;
+    }
+    c.surface(VRAM, 14.0, t.surface);
+    c.outline(VRAM, 14.0, 1.0, t.line);
+    let x = VRAM.x + 14.0;
+    if let Some(fps) = fps {
+        let number = TextStyle::new(Face::ItalicBlack, 34.0);
+        let unit = TextStyle::new(Face::ItalicBold, 14.0);
+        let digits = format!("{:.0}", fps.min(9999.0));
+        let y = baseline(VRAM.y + 32.0, number);
+        let advance = c.text(Point::new(x, y), &digits, number, t.fg);
+        c.text(Point::new(x + advance + 6.0, y), "FPS", unit, t.accent);
+    }
+    if let Some(memory) = &view.vram {
+        let gb = |bytes: u64| bytes as f64 / 1_073_741_824.0;
+        let limit = memory.target.unwrap_or(memory.budget);
+        let y = BAR.y - 13.0;
+        text(c, x, y, "VRAM", NOTE, t.muted);
+        let suffix = if limit == 0 { " GB".into() } else { format!(" / {:.1} GB", gb(limit)) };
+        let end = BAR.right() - measure(&suffix, NOTE);
+        text(c, end, y, &suffix, NOTE, t.muted);
+        let bold = TextStyle::new(Face::SemiBold, NOTE.size);
+        let used = format!("{:.1}", gb(memory.used));
+        let colour = if limit > 0 && memory.used > limit { t.warn } else { t.fg };
+        text(c, end - measure(&used, bold), y, &used, bold, colour);
+        widgets::vram_bar(c, t, BAR, memory);
+    }
 }
 
 fn info(c: &mut Canvas, t: &Theme, view: &SettingsView) {

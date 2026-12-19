@@ -703,6 +703,11 @@ mod sampler {
                 lows: super::frame_lows(self.minute.iter().copied()),
                 upscaler: crate::dlss::upscaler_name().map(String::from),
                 ray_tracing: crate::rt::rays_found(),
+                glance: (!full).then(|| larp_overlay::perf::Glance {
+                    gpu_percent: super::gpu_busy(),
+                    cpu_percent: super::cpu_percent().map(|c| c.own),
+                    vram: crate::host::host().and_then(|h| h.video_memory_groups()).map(|[local, _]| super::vram(local)),
+                }),
                 limiter: diagnosis.filter(|d| full || d.is_memory()).and_then(|d| d.limiter()),
                 full: full.then(|| Box::new(self.full())),
             }
